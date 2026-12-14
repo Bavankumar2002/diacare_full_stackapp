@@ -2,6 +2,7 @@
 // DiaCare - Core Application Constants
 // =============================================================================
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppConstants {
@@ -13,9 +14,15 @@ class AppConstants {
       'DiaCare is for tracking only and does not replace professional medical advice. Always consult your doctor for medical decisions.';
 
   // Default Backend API Base URL
-  // Live GoDaddy Host: https://shreetechhub.com/demosite/diacare
+  // Local XAMPP Backend (diacare_db)
   static String get defaultBaseUrl {
-    return 'https://shreetechhub.com/demosite/diacare';
+    if (kIsWeb) {
+      return 'http://localhost/diacare_full_stack/backend';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2/diacare_full_stack/backend';
+    }
+    return 'http://localhost/diacare_full_stack/backend';
   }
 
   // Local Storage Keys

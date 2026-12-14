@@ -1,0 +1,540 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants.dart';
+import '../../providers/doctor_auth_provider.dart';
+import '../../widgets/custom_button.dart';
+import '../../widgets/custom_text_field.dart';
+import '../dashboard/doctor_dashboard_shell.dart';
+
+class DoctorProfileSetupScreen extends StatefulWidget {
+  final bool isInitialSetup;
+
+  const DoctorProfileSetupScreen({
+    super.key,
+    this.isInitialSetup = false,
+  });
+
+  @override
+  State<DoctorProfileSetupScreen> createState() => _DoctorProfileSetupScreenState();
+}
+
+class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+  final _nameController = TextEditingController();
+  final _hospitalController = TextEditingController();
+  final _customSpecializationController = TextEditingController();
+  final _altPhoneController = TextEditingController();
+
+  String? _selectedSpecialization;
+  String _morningFrom = '09:00 AM';
+  String _morningTo = '01:00 PM';
+  String _eveningFrom = '05:00 PM';
+  String _eveningTo = '09:00 PM';
+  List<String> _selectedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  bool _noAltPhone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final doc = context.read<DoctorAuthProvider>().doctor;
+    if (doc != null && doc.isProfileComplete) {
+      _nameController.text = doc.name;
+      _hospitalController.text = doc.hospitalName;
+      if (DoctorConstants.specializations.contains(doc.specialization)) {
+        _selectedSpecialization = doc.specialization;
+      } else if (doc.specialization.isNotEmpty) {
+        _selectedSpecialization = 'Other';
+        _customSpecializationController.text = doc.specialization;
+      }
+      if (doc.morningFrom.isNotEmpty) _morningFrom = doc.morningFrom;
+      if (doc.morningTo.isNotEmpty) _morningTo = doc.morningTo;
+      if (doc.eveningFrom.isNotEmpty) _eveningFrom = doc.eveningFrom;
+      if (doc.eveningTo.isNotEmpty) _eveningTo = doc.eveningTo;
+      if (doc.availableDays.isNotEmpty) {
+        _selectedDays = List<String>.from(doc.availableDays);
+      }
+      _noAltPhone = doc.noAltPhone;
+      _altPhoneController.text = doc.altPhone;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _nameController.dispose();
+    _hospitalController.dispose();
+    _customSpecializationController.dispose();
+    _altPhoneController.dispose();
+    super.dispose();
+  }
+
+  TimeOfDay _parse12HourTime(String formatted, TimeOfDay fallback) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+        .firstMatch(formatted.trim());
+    if (match == null) return fallback;
+    int hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _format12HourTime(TimeOfDay time) {
+    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '${hour.toString().padLeft(2, '0')}:$minute $period';
+  }
+
+  Future<void> _pickTime({
+    required String current,
+    required TimeOfDay fallback,
+    required void Function(String) onPicked,
+  }) async {
+    final initial = _parse12HourTime(current, fallback);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      setState(() => onPicked(_format12HourTime(picked)));
+    }
+  }
+
+  Future<void> _submitProfile() async {
+    if (!_formKey.currentState!.validate()) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please complete all required fields highlighted above.'),
+          backgroundColor: DoctorConstants.statusWarning,
+        ),
+      );
+      return;
+    }
+
+    if (_selectedDays.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select at least one available consultation day.'),
+          backgroundColor: DoctorConstants.statusWarning,
+        ),
+      );
+      return;
+    }
+
+    final effectiveSpecialization = _selectedSpecialization == 'Other'
+        ? _customSpecializationController.text.trim()
+        : _selectedSpecialization!;
+
+    final auth = context.read<DoctorAuthProvider>();
+    final ok = await auth.saveProfile(
+      name: _nameController.text,
+      hospitalName: _hospitalController.text,
+      specialization: effectiveSpecialization,
+      morningFrom: _morningFrom,
+      morningTo: _morningTo,
+      eveningFrom: _eveningFrom,
+      eveningTo: _eveningTo,
+      availableDays: _selectedDays,
+      altPhone: _altPhoneController.text,
+      noAltPhone: _noAltPhone,
+    );
+
+    if (!mounted) return;
+
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Doctor profile saved successfully!'),
+          backgroundColor: DoctorConstants.statusNormal,
+        ),
+      );
+      if (widget.isInitialSetup) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const DoctorDashboardShell()),
+          (_) => false,
+        );
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage ?? 'Failed to save profile.'),
+          backgroundColor: DoctorConstants.statusDanger,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<DoctorAuthProvider>();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.isInitialSetup ? 'Doctor Profile Registration' : 'Edit Doctor Profile',
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.isInitialSetup
+                              ? 'Step 2: Complete Your Clinical Profile'
+                              : 'Update Consultation Details',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Provide your practice details and consultation timings for patients.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 24),
+                        DoctorTextField(
+                          controller: _nameController,
+                          label: 'Doctor Name *',
+                          hint: 'e.g. Dr. Rajesh Sharma',
+                          prefixIcon: Icons.person_outline_rounded,
+                          validator: (val) {
+                            if (val == null || val.trim().length < 2) {
+                              return 'Doctor Name is required';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        DoctorTextField(
+                          controller: _hospitalController,
+                          label: 'Working Hospital Name *',
+                          hint: 'e.g. Apollo Specialty Hospital',
+                          prefixIcon: Icons.local_hospital_outlined,
+                          validator: (val) {
+                            if (val == null || val.trim().length < 2) {
+                              return 'Working Hospital Name is required';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'Working Specialization *',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedSpecialization,
+                          decoration: const InputDecoration(
+                            hintText: 'Select specialization',
+                            prefixIcon: Icon(Icons.medical_information_outlined, size: 20),
+                          ),
+                          items: DoctorConstants.specializations
+                              .map((spec) => DropdownMenuItem(value: spec, child: Text(spec)))
+                              .toList(),
+                          onChanged: (val) => setState(() {
+                            _selectedSpecialization = val;
+                            if (val != 'Other') {
+                              _customSpecializationController.clear();
+                            }
+                          }),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Please select specialization' : null,
+                        ),
+                        if (_selectedSpecialization == 'Other') ...[
+                          const SizedBox(height: 16),
+                          DoctorTextField(
+                            controller: _customSpecializationController,
+                            label: 'Specify Specialization *',
+                            hint: 'e.g. Endocrinologist, Diabetologist',
+                            prefixIcon: Icons.edit_note_rounded,
+                            maxLength: 100,
+                            validator: (val) {
+                              if (_selectedSpecialization == 'Other' &&
+                                  (val == null || val.trim().length < 2)) {
+                                return 'Please enter your specialization';
+                              }
+                              return null;
+                            },
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        Text(
+                          'Consultation Timing (12-Hour AM/PM)',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildTimingRow(
+                          title: 'Morning Consultation',
+                          fromValue: _morningFrom,
+                          toValue: _morningTo,
+                          onPickFrom: () => _pickTime(
+                            current: _morningFrom,
+                            fallback: const TimeOfDay(hour: 9, minute: 0),
+                            onPicked: (v) => _morningFrom = v,
+                          ),
+                          onPickTo: () => _pickTime(
+                            current: _morningTo,
+                            fallback: const TimeOfDay(hour: 13, minute: 0),
+                            onPicked: (v) => _morningTo = v,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _buildTimingRow(
+                          title: 'Evening / Night Consultation',
+                          fromValue: _eveningFrom,
+                          toValue: _eveningTo,
+                          onPickFrom: () => _pickTime(
+                            current: _eveningFrom,
+                            fallback: const TimeOfDay(hour: 17, minute: 0),
+                            onPicked: (v) => _eveningFrom = v,
+                          ),
+                          onPickTo: () => _pickTime(
+                            current: _eveningTo,
+                            fallback: const TimeOfDay(hour: 21, minute: 0),
+                            onPicked: (v) => _eveningTo = v,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Available Days *',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                  ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  if (_selectedDays.length == DoctorConstants.weekDays.length) {
+                                    _selectedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                                  } else {
+                                    _selectedDays = List<String>.from(DoctorConstants.weekDays);
+                                  }
+                                });
+                              },
+                              child: Text(
+                                _selectedDays.length == DoctorConstants.weekDays.length
+                                    ? 'Mon–Sat'
+                                    : 'Select All',
+                              ),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: DoctorConstants.weekDays.map((day) {
+                            final selected = _selectedDays.contains(day);
+                            return FilterChip(
+                              label: Text(day),
+                              selected: selected,
+                              selectedColor: DoctorConstants.primaryTealLight,
+                              checkmarkColor: DoctorConstants.primaryTealDark,
+                              onSelected: (isSel) {
+                                setState(() {
+                                  if (isSel) {
+                                    _selectedDays.add(day);
+                                  } else {
+                                    _selectedDays.remove(day);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 22),
+                        DoctorTextField(
+                          controller: _altPhoneController,
+                          label: 'Alternative Mobile Number (Optional)',
+                          hint: '10-digit alternative mobile number',
+                          prefixIcon: Icons.phone_forwarded_outlined,
+                          keyboardType: TextInputType.phone,
+                          maxLength: 10,
+                          enabled: !_noAltPhone,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          validator: (val) {
+                            if (_noAltPhone) return null;
+                            final digits = (val ?? '').trim();
+                            if (digits.isEmpty) return null;
+                            if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+                              return 'Enter a valid 10-digit alternative number';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        CheckboxListTile(
+                          value: _noAltPhone,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text(
+                            "I don't have an alternative number.",
+                            style: TextStyle(fontSize: 14),
+                          ),
+                          onChanged: (val) {
+                            setState(() {
+                              _noAltPhone = val ?? false;
+                              if (_noAltPhone) {
+                                _altPhoneController.clear();
+                              }
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        if (auth.errorMessage != null) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: DoctorConstants.statusDanger.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline,
+                                  color: DoctorConstants.statusDanger,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    auth.errorMessage!,
+                                    style: const TextStyle(
+                                      color: DoctorConstants.statusDanger,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        DoctorPrimaryButton(
+                          label: 'Submit Profile',
+                          icon: Icons.check_circle_outline_rounded,
+                          isLoading: auth.isLoading,
+                          onPressed: _submitProfile,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTimingRow({
+    required String title,
+    required String fromValue,
+    required String toValue,
+    required VoidCallback onPickFrom,
+    required VoidCallback onPickTo,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _TimePickerBox(
+                  label: 'From',
+                  value: fromValue,
+                  onTap: onPickFrom,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text('to', style: TextStyle(fontWeight: FontWeight.w500)),
+              ),
+              Expanded(
+                child: _TimePickerBox(
+                  label: 'To',
+                  value: toValue,
+                  onTap: onPickTo,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimePickerBox extends StatelessWidget {
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  const _TimePickerBox({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          suffixIcon: const Icon(Icons.access_time_rounded, size: 18),
+        ),
+        child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+      ),
+    );
+  }
+}

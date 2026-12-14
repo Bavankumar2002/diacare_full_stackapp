@@ -36,9 +36,11 @@ class ApiService {
   String get baseUrl => _baseUrl;
   String? get token => _authToken;
 
-  // Known backend endpoints to test automatically
+  // Known local backend endpoints to test automatically
   static const List<String> _candidateUrls = [
-    'https://shreetechhub.com/demosite/diacare',
+    'http://localhost/diacare_full_stack/backend',
+    'http://10.0.2.2/diacare_full_stack/backend',
+    'http://192.168.1.49/diacare_full_stack/backend',
   ];
 
   /// Initialize service with stored token and base URL
@@ -48,10 +50,8 @@ class ApiService {
     final customUrl = prefs.getString(AppConstants.keyBaseUrl);
     if (customUrl != null &&
         customUrl.trim().isNotEmpty &&
-        !customUrl.contains('diacare_api') &&
-        !customUrl.contains('192.168.') &&
-        !customUrl.contains('localhost') &&
-        !customUrl.contains('10.0.2.2')) {
+        !customUrl.contains('shreetechhub.com') &&
+        !customUrl.contains('diacare_api')) {
       _baseUrl = customUrl.trim();
     } else {
       _baseUrl = AppConstants.defaultBaseUrl;
