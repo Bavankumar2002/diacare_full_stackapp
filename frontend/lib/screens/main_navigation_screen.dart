@@ -7,7 +7,6 @@ import '../core/constants.dart';
 import 'home/home_dashboard_screen.dart';
 import 'tracker/sugar_tracker_screen.dart';
 import 'calories/calorie_tracker_screen.dart';
-import 'reminders/reminders_screen.dart';
 import 'consultation/doctor_consultation_screen.dart';
 import 'profile/profile_screen.dart';
 
@@ -27,7 +26,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     HomeDashboardScreen(),
     SugarTrackerScreen(),
     CalorieTrackerScreen(),
-    RemindersScreen(),
     DoctorConsultationScreen(),
     ProfileScreen(),
   ];
@@ -69,11 +67,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             icon: Icon(Icons.restaurant_outlined),
             selectedIcon: Icon(Icons.restaurant_rounded, color: AppConstants.primaryTeal),
             label: 'Calories',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.alarm_outlined),
-            selectedIcon: Icon(Icons.alarm_rounded, color: AppConstants.primaryTeal),
-            label: 'Reminders',
           ),
           NavigationDestination(
             icon: Icon(Icons.medical_services_outlined),

@@ -13,6 +13,7 @@ import '../../providers/theme_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/disclaimer_banner.dart';
 import 'edit_profile_screen.dart';
+import '../reminders/reminders_screen.dart';
 import '../auth/phone_login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -686,6 +687,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Column(
         children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            leading: _buildIconBox(
+              icon: Icons.alarm_rounded,
+              color: AppConstants.primaryTeal,
+              isDark: isDark,
+            ),
+            title: const Text(
+              'Reminders & Alarms',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text(
+              'Manage medication and glucose reminders',
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RemindersScreen()),
+              );
+            },
+          ),
+          _buildListDivider(),
+
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: _buildIconBox(
