@@ -25,6 +25,7 @@ import '../reminders/add_reminder_screen.dart';
 import '../reminders/reminders_screen.dart';
 import '../profile/profile_screen.dart';
 import '../notifications/notifications_screen.dart';
+import '../consultation/doctor_consultation_screen.dart';
 import '../subscription/premium_offer_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -153,6 +154,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
                         // Tracker 3: Medication & Alarms
                         _buildTrackRemindersCard(context, remProv),
+                        const SizedBox(height: 20),
+
+                        // Doctor Consultation Quick Card
+                        _buildDoctorConsultationCard(context),
                         const SizedBox(height: 28),
 
                         // Personalized Meal Suggestions
@@ -173,6 +178,73 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDoctorConsultationCard(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const DoctorConsultationScreen()),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [AppConstants.primaryTeal, AppConstants.primaryTealDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppConstants.primaryTeal.withValues(alpha: 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.medical_services_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Doctor Consultation',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Browse verified specialists, hospital timings & book a visit',
+                    style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
+          ],
         ),
       ),
     );

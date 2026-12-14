@@ -8,6 +8,7 @@ import 'home/home_dashboard_screen.dart';
 import 'tracker/sugar_tracker_screen.dart';
 import 'calories/calorie_tracker_screen.dart';
 import 'reminders/reminders_screen.dart';
+import 'consultation/doctor_consultation_screen.dart';
 import 'profile/profile_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     SugarTrackerScreen(),
     CalorieTrackerScreen(),
     RemindersScreen(),
+    DoctorConsultationScreen(),
     ProfileScreen(),
   ];
 
@@ -72,6 +74,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             icon: Icon(Icons.alarm_outlined),
             selectedIcon: Icon(Icons.alarm_rounded, color: AppConstants.primaryTeal),
             label: 'Reminders',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.medical_services_outlined),
+            selectedIcon: Icon(Icons.medical_services_rounded, color: AppConstants.primaryTeal),
+            label: 'Doctors',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
