@@ -12,6 +12,7 @@ class DoctorModel {
   final List<String> availableDays;
   final String altPhone;
   final bool noAltPhone;
+  final String profilePhoto;
   final bool isProfileComplete;
 
   DoctorModel({
@@ -28,6 +29,7 @@ class DoctorModel {
     required this.availableDays,
     required this.altPhone,
     required this.noAltPhone,
+    this.profilePhoto = '',
     required this.isProfileComplete,
   });
 
@@ -54,6 +56,7 @@ class DoctorModel {
       availableDays: daysList,
       altPhone: json['alt_phone']?.toString() ?? '',
       noAltPhone: json['no_alt_phone'] == true || json['no_alt_phone'] == 1,
+      profilePhoto: json['profile_photo']?.toString() ?? '',
       isProfileComplete: json['is_profile_complete'] == true || json['is_profile_complete'] == 1,
     );
   }
@@ -72,6 +75,7 @@ class DoctorModel {
         'available_days': availableDays,
         'alt_phone': altPhone,
         'no_alt_phone': noAltPhone,
+        'profile_photo': profilePhoto,
         'is_profile_complete': isProfileComplete,
       };
 

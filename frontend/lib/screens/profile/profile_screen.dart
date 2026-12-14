@@ -3,8 +3,10 @@
 // =============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../models/profile_model.dart';
 import '../../providers/auth_provider.dart';
@@ -210,6 +212,132 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ===========================================================================
   // 1. POLISHED PATIENT PROFILE HEADER CARD
   // ===========================================================================
+  Future<void> _pickAndUploadPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: AppConstants.primaryTeal),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: AppConstants.primaryTeal),
+                title: const Text('Take a Photo'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 800,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final profProv = context.read<ProfileProvider>();
+    final ok = await profProv.uploadProfilePhoto(bytes, picked.name);
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo updated!'
+              : (profProv.errorMessage ?? 'Failed to upload photo.'),
+        ),
+        backgroundColor: ok ? AppConstants.statusNormal : AppConstants.statusDanger,
+      ),
+    );
+  }
+
+  Widget _buildAvatar(ProfileModel? profile, String displayName) {
+    final photoPath = profile?.profilePhoto?.trim() ?? '';
+    final hasPhoto = photoPath.isNotEmpty;
+    final cleanBase = ApiService().baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final photoUrl = hasPhoto ? '$cleanBase/$photoPath' : null;
+
+    return GestureDetector(
+      onTap: _pickAndUploadPhoto,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE0F7FA), Color(0xFFCCFBF1)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppConstants.primaryTeal.withValues(alpha: 0.35),
+                width: 2.5,
+              ),
+            ),
+            child: ClipOval(
+              child: photoUrl != null
+                  ? Image.network(
+                      photoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Text(
+                          displayName.isNotEmpty ? displayName[0].toUpperCase() : 'P',
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.primaryTealDark,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        displayName.isNotEmpty ? displayName[0].toUpperCase() : 'P',
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.primaryTealDark,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: AppConstants.primaryTeal,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(Icons.camera_alt_rounded, size: 13, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProfileHeaderCard(
     BuildContext context,
     ProfileModel? profile,
@@ -264,33 +392,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Avatar with subtle teal border ring
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFE0F7FA), Color(0xFFCCFBF1)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppConstants.primaryTeal.withValues(alpha: 0.35),
-                width: 2.5,
-              ),
-            ),
-            child: Center(
-              child: Text(
-                displayName.isNotEmpty ? displayName[0].toUpperCase() : 'P',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: AppConstants.primaryTealDark,
-                ),
-              ),
-            ),
-          ),
+          // Avatar with subtle teal border ring & photo upload
+          _buildAvatar(profile, displayName),
           const SizedBox(width: 16),
 
           // User info and badges

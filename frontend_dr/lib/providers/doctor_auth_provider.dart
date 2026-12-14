@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_service.dart';
@@ -155,6 +156,31 @@ class DoctorAuthProvider extends ChangeNotifier {
         'available_days': availableDays,
         'alt_phone': noAltPhone ? '' : altPhone.trim(),
         'no_alt_phone': noAltPhone,
+      },
+    );
+
+    if (response.success && response.data != null && response.data['doctor'] != null) {
+      _doctor = DoctorModel.fromJson(response.data['doctor'] as Map<String, dynamic>);
+      await _persistSession();
+      _setLoading(false);
+      return true;
+    }
+
+    _errorMessage = response.message;
+    _setLoading(false);
+    return false;
+  }
+
+  /// Upload doctor profile photo
+  Future<bool> uploadProfilePhoto(Uint8List bytes, String filename) async {
+    _setLoading(true);
+    _errorMessage = null;
+
+    final response = await _api.post(
+      '/api/doctor/upload-photo.php',
+      body: {
+        'photo_base64': base64Encode(bytes),
+        'filename': filename,
       },
     );
 

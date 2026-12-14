@@ -40,21 +40,21 @@ class StatMetricCard extends StatelessWidget {
                 Text(
                   value,
                   style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        fontSize: 24,
+                        fontSize: 20,
                         color: color,
                       ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13.5),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11.5),
             ),
           ],
         ),

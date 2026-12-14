@@ -57,6 +57,7 @@ function formatDoctorRecord(array $row): array {
         'available_days'      => $daysList,
         'alt_phone'           => $row['alt_phone'] ?? '',
         'no_alt_phone'        => (bool)$row['no_alt_phone'],
+        'profile_photo'       => $row['profile_photo'] ?? '',
         'is_profile_complete' => (bool)$row['is_profile_complete'],
         'created_at'          => $row['created_at'] ?? null,
         'updated_at'          => $row['updated_at'] ?? null,

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../models/consultation_models.dart';
 import '../../models/doctor_model.dart';
+import '../../providers/doctor_auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../widgets/animated_entrance.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/doctor_avatar.dart';
 import '../../widgets/info_card.dart';
 import '../auth/doctor_profile_setup_screen.dart';
 
@@ -63,17 +66,12 @@ class DashboardOverviewSection extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
+                    DoctorAvatarWidget(
+                      name: doctor.name,
+                      profilePhoto: doctor.profilePhoto,
                       radius: 28,
                       backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      child: Text(
-                        doctor.name.isNotEmpty ? doctor.name[0].toUpperCase() : 'D',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      textColor: Colors.white,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -89,7 +87,7 @@ class DashboardOverviewSection extends StatelessWidget {
                                 'Welcome, ${doctor.name}',
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 21,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -122,7 +120,7 @@ class DashboardOverviewSection extends StatelessWidget {
                             '${doctor.specialization}  •  ${doctor.hospitalName}',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.92),
-                              fontSize: 14.5,
+                              fontSize: 13,
                             ),
                           ),
                         ],
@@ -250,9 +248,14 @@ class DashboardOverviewSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text("Today's Consultation Queue", style: Theme.of(context).textTheme.titleMedium),
+                Expanded(
+                  child: Text(
+                    "Today's Consultation Queue",
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => onNavigateTab(4),
                   child: const Text('View All'),
@@ -335,9 +338,14 @@ class DashboardOverviewSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Clinical Profile & Availability', style: Theme.of(context).textTheme.titleMedium),
+                Expanded(
+                  child: Text(
+                    'Clinical Profile & Availability',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).push(
@@ -415,7 +423,7 @@ class DashboardOverviewSection extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w500),
           ),
         ],
       ),
@@ -431,16 +439,16 @@ class DashboardOverviewSection extends StatelessWidget {
           Icon(icon, size: 18, color: DoctorConstants.primaryTeal),
           const SizedBox(width: 10),
           SizedBox(
-            width: 155,
+            width: 135,
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.w500, color: Color(0xFF64748B), fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w500, color: Color(0xFF64748B), fontSize: 12),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
           ),
         ],
@@ -500,6 +508,60 @@ class _MyProfileSectionState extends State<MyProfileSection>
           end: Offset.zero,
         ).animate(curve),
         child: child,
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadDoctorPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: DoctorConstants.primaryTeal),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: DoctorConstants.primaryTeal),
+                title: const Text('Take a Photo'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 800,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final auth = context.read<DoctorAuthProvider>();
+    final ok = await auth.uploadProfilePhoto(bytes, picked.name);
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Doctor profile photo updated!'
+              : (auth.errorMessage ?? 'Failed to upload photo.'),
+        ),
+        backgroundColor: ok ? DoctorConstants.statusNormal : DoctorConstants.statusDanger,
       ),
     );
   }
@@ -578,42 +640,60 @@ class _MyProfileSectionState extends State<MyProfileSection>
                           children: [
                             Row(
                               children: [
-                                AnimatedBuilder(
-                                  animation: _pulseController,
-                                  builder: (context, child) {
-                                    final glow = 4.0 + (_pulseController.value * 6.0);
-                                    return Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.75),
-                                          width: 2,
+                                GestureDetector(
+                                  onTap: _pickAndUploadDoctorPhoto,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      AnimatedBuilder(
+                                        animation: _pulseController,
+                                        builder: (context, child) {
+                                          final glow = 4.0 + (_pulseController.value * 6.0);
+                                          return Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: Colors.white.withValues(alpha: 0.75),
+                                                width: 2,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.white.withValues(alpha: 0.28),
+                                                  blurRadius: glow,
+                                                  spreadRadius: 1,
+                                                ),
+                                              ],
+                                            ),
+                                            child: child,
+                                          );
+                                        },
+                                        child: DoctorAvatarWidget(
+                                          name: doctor.name,
+                                          profilePhoto: doctor.profilePhoto,
+                                          radius: 34,
+                                          backgroundColor: Colors.white.withValues(alpha: 0.22),
+                                          textColor: Colors.white,
                                         ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.white.withValues(alpha: 0.28),
-                                            blurRadius: glow,
-                                            spreadRadius: 1,
+                                      ),
+                                      Positioned(
+                                        right: -2,
+                                        bottom: -2,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(5),
+                                          decoration: BoxDecoration(
+                                            color: DoctorConstants.primaryTealDark,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: Colors.white, width: 2),
                                           ),
-                                        ],
+                                          child: const Icon(
+                                            Icons.camera_alt_rounded,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
+                                        ),
                                       ),
-                                      child: child,
-                                    );
-                                  },
-                                  child: CircleAvatar(
-                                    radius: 34,
-                                    backgroundColor: Colors.white.withValues(alpha: 0.22),
-                                    child: Text(
-                                      doctor.name.isNotEmpty
-                                          ? doctor.name[0].toUpperCase()
-                                          : 'D',
-                                      style: const TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 18),
@@ -630,7 +710,7 @@ class _MyProfileSectionState extends State<MyProfileSection>
                                             doctor.name,
                                             style: const TextStyle(
                                               color: Colors.white,
-                                              fontSize: 22,
+                                              fontSize: 18.5,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
@@ -670,7 +750,7 @@ class _MyProfileSectionState extends State<MyProfileSection>
                                         doctor.specialization,
                                         style: TextStyle(
                                           color: Colors.white.withValues(alpha: 0.95),
-                                          fontSize: 15,
+                                          fontSize: 13.5,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),

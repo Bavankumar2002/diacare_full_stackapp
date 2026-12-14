@@ -390,14 +390,31 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: AppConstants.primaryTealLight,
-                  child: Text(
-                    doc.name.isNotEmpty ? doc.name[0].toUpperCase() : 'D',
-                    style: const TextStyle(
-                      color: AppConstants.primaryTealDark,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
-                  ),
+                  child: doc.profilePhoto.isNotEmpty
+                      ? ClipOval(
+                          child: Image.network(
+                            '${_api.baseUrl.replaceAll(RegExp(r'/+$'), '')}/${doc.profilePhoto}',
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Text(
+                              doc.name.isNotEmpty ? doc.name[0].toUpperCase() : 'D',
+                              style: const TextStyle(
+                                color: AppConstants.primaryTealDark,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 20,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Text(
+                          doc.name.isNotEmpty ? doc.name[0].toUpperCase() : 'D',
+                          style: const TextStyle(
+                            color: AppConstants.primaryTealDark,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 20,
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

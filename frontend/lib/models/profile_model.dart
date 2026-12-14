@@ -105,4 +105,29 @@ class ProfileModel {
     if (bmi <= 29.9) return 'Overweight';
     return 'Obese';
   }
+
+  ProfileModel copyWith({String? profilePhoto}) {
+    return ProfileModel(
+      id: id,
+      userId: userId,
+      fullName: fullName,
+      age: age,
+      dob: dob,
+      gender: gender,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      bmi: bmi,
+      diabetesType: diabetesType,
+      yearDiagnosed: yearDiagnosed,
+      currentMedicines: currentMedicines,
+      allergies: allergies,
+      emergencyContactName: emergencyContactName,
+      emergencyContactPhone: emergencyContactPhone,
+      doctorName: doctorName,
+      doctorHospital: doctorHospital,
+      dailyCalorieGoal: dailyCalorieGoal,
+      profilePhoto: profilePhoto ?? this.profilePhoto,
+      isCompleted: isCompleted,
+    );
+  }
 }

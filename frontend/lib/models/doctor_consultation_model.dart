@@ -12,6 +12,7 @@ class DoctorConsultationModel {
   final List<String> availableDays;
   final String altPhone;
   final bool noAltPhone;
+  final String profilePhoto;
 
   DoctorConsultationModel({
     required this.id,
@@ -27,6 +28,7 @@ class DoctorConsultationModel {
     required this.availableDays,
     required this.altPhone,
     required this.noAltPhone,
+    this.profilePhoto = '',
   });
 
   factory DoctorConsultationModel.fromJson(Map<String, dynamic> json) {
@@ -52,6 +54,7 @@ class DoctorConsultationModel {
       availableDays: days,
       altPhone: json['alt_phone']?.toString() ?? '',
       noAltPhone: json['no_alt_phone'] == true || json['no_alt_phone'] == 1,
+      profilePhoto: json['profile_photo']?.toString() ?? '',
     );
   }
 

@@ -5,6 +5,7 @@ import '../../core/constants.dart';
 import '../../models/consultation_models.dart';
 import '../../models/doctor_model.dart';
 import '../../providers/doctor_auth_provider.dart';
+import '../../widgets/doctor_avatar.dart';
 import '../auth/doctor_login_screen.dart';
 import '../auth/doctor_profile_setup_screen.dart';
 import 'dashboard_sections.dart';
@@ -294,16 +295,10 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
             onTap: () => setState(() => _selectedIndex = 1),
             child: Row(
               children: [
-                CircleAvatar(
+                DoctorAvatarWidget(
+                  name: doctor.name,
+                  profilePhoto: doctor.profilePhoto,
                   radius: 19,
-                  backgroundColor: DoctorConstants.primaryTealLight,
-                  child: Text(
-                    doctor.name.isNotEmpty ? doctor.name[0].toUpperCase() : 'D',
-                    style: const TextStyle(
-                      color: DoctorConstants.primaryTealDark,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 10),
                 Column(
@@ -403,16 +398,12 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
                     ),
                     child: Row(
                       children: [
-                        CircleAvatar(
+                        DoctorAvatarWidget(
+                          name: doctor.name,
+                          profilePhoto: doctor.profilePhoto,
                           radius: 18,
                           backgroundColor: DoctorConstants.primaryTeal.withValues(alpha: 0.25),
-                          child: Text(
-                            doctor.name.isNotEmpty ? doctor.name[0].toUpperCase() : 'D',
-                            style: const TextStyle(
-                              color: Color(0xFF5EEAD4),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          textColor: const Color(0xFF5EEAD4),
                         ),
                         const SizedBox(width: 10),
                         Expanded(

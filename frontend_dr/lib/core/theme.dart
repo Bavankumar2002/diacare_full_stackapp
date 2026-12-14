@@ -29,7 +29,7 @@ class DoctorTheme {
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: GoogleFonts.poppins(
-          fontSize: 18,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF0F172A),
         ),
@@ -52,7 +52,7 @@ class DoctorTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.poppins(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -77,31 +77,31 @@ class DoctorTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: DoctorConstants.statusDanger),
         ),
-        hintStyle: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF94A3B8)),
+        hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
         labelStyle: GoogleFonts.poppins(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w500,
           color: const Color(0xFF475569),
         ),
       ),
       textTheme: baseTextTheme.copyWith(
         displayLarge: GoogleFonts.poppins(
-          fontSize: 26,
+          fontSize: 22,
           fontWeight: FontWeight.bold,
           color: const Color(0xFF0F172A),
         ),
         titleLarge: GoogleFonts.poppins(
-          fontSize: 20,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF0F172A),
         ),
         titleMedium: GoogleFonts.poppins(
-          fontSize: 16,
+          fontSize: 14.5,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF0F172A),
         ),
-        bodyLarge: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF334155)),
-        bodyMedium: GoogleFonts.poppins(fontSize: 13.5, color: const Color(0xFF64748B)),
+        bodyLarge: GoogleFonts.poppins(fontSize: 13.5, color: const Color(0xFF334155)),
+        bodyMedium: GoogleFonts.poppins(fontSize: 12.5, color: const Color(0xFF64748B)),
       ),
     );
   }
@@ -132,7 +132,7 @@ class DoctorTheme {
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: GoogleFonts.poppins(
-          fontSize: 18,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
@@ -155,7 +155,7 @@ class DoctorTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.poppins(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -176,8 +176,8 @@ class DoctorTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: DoctorConstants.primaryTeal, width: 1.8),
         ),
-        hintStyle: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF64748B)),
-        labelStyle: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF94A3B8)),
+        hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF64748B)),
+        labelStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
       ),
       textTheme: baseTextTheme,
     );
