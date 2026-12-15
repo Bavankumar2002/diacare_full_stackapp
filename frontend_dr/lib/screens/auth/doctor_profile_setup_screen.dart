@@ -493,7 +493,7 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
                 ),
               ),
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
+                padding: EdgeInsets.symmetric(horizontal: 6),
                 child: Text('to', style: TextStyle(fontWeight: FontWeight.w500)),
               ),
               Expanded(
@@ -530,10 +530,23 @@ class _TimePickerBox extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          suffixIcon: const Icon(Icons.access_time_rounded, size: 18),
+          contentPadding: const EdgeInsets.fromLTRB(10, 12, 6, 12),
+          suffixIcon: const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Icon(Icons.access_time_rounded, size: 17),
+          ),
+          suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),
         ),
-        child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+        ),
       ),
     );
   }

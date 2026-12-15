@@ -18,6 +18,7 @@ class DashboardOverviewSection extends StatelessWidget {
   final List<PatientRequestItem> requests;
   final List<AppointmentItem> appointments;
   final int totalPatientsCount;
+  final int unreadCount;
   final void Function(int) onNavigateTab;
 
   const DashboardOverviewSection({
@@ -26,20 +27,179 @@ class DashboardOverviewSection extends StatelessWidget {
     required this.requests,
     required this.appointments,
     required this.totalPatientsCount,
+    this.unreadCount = 0,
     required this.onNavigateTab,
   });
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
-    final kpiColumns = width >= 1150 ? 4 : (width >= 680 ? 2 : 1);
+    final isDesktop = width >= 960;
     final isWideWorkspace = width >= 1050;
-    final pendingCount = requests.where((r) => r.status == 'Pending').length;
+    final pendingRequests = requests.where((r) => r.status == 'Pending').toList();
+    final pendingCount = pendingRequests.length;
     final todayAppointments = appointments.where((a) => a.dateLabel == 'Today').toList();
+    final completedToday = todayAppointments.where((a) => a.status.toLowerCase() == 'completed').length;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? DoctorConstants.bgDark : DoctorConstants.bgLight;
+    final sheetBg = isDark ? DoctorConstants.bgDark : const Color(0xFFF8FAFC);
     final firstName = doctor.name.trim().isNotEmpty ? doctor.name.trim().split(' ').first : 'Doctor';
 
+    return Scaffold(
+      backgroundColor: const Color(0xFF161920),
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Dark Charcoal Top Header (Matches Customer App HomeDashboardScreen)
+              _buildDarkHeroHeader(
+                context,
+                isDesktop: isDesktop,
+                firstName: firstName,
+                todayCount: todayAppointments.length,
+                pendingCount: pendingCount,
+              ),
+
+              // 2. Rounded Dashboard Panel Container (Matches Customer App)
+              Container(
+                decoration: BoxDecoration(
+                  color: sheetBg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Drag Handle Pill
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          margin: const EdgeInsets.only(top: 12, bottom: 16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCBD5E1),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+
+                      // Top Shortcut Row: Avatar + Greeting + Schedule Shortcut
+                      _buildTopShortcutBar(context, firstName, isDark),
+                      const SizedBox(height: 24),
+
+                      // Section Heading (matches "Your Trackers")
+                      Text(
+                        'Your Practice',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Feature Cards matching Customer App's Tracker Cards
+                      if (isWideWorkspace)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _buildTodayConsultationsCard(
+                                context,
+                                todayAppointments: todayAppointments,
+                                completedToday: completedToday,
+                                isDark: isDark,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildPendingRequestsCard(
+                                context,
+                                pendingRequests: pendingRequests,
+                                isDark: isDark,
+                              ),
+                            ),
+                          ],
+                        )
+                      else ...[
+                        _buildTodayConsultationsCard(
+                          context,
+                          todayAppointments: todayAppointments,
+                          completedToday: completedToday,
+                          isDark: isDark,
+                        ),
+                        const SizedBox(height: 18),
+                        _buildPendingRequestsCard(
+                          context,
+                          pendingRequests: pendingRequests,
+                          isDark: isDark,
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+
+                      // Card 3: Consultation Schedule & Timings
+                      _buildScheduleSummaryCard(context, isDark),
+                      const SizedBox(height: 18),
+
+                      // Teal Gradient Highlight Card (matches Customer App's Doctor Consultation Card)
+                      _buildClinicalProfileHighlightCard(context),
+                      const SizedBox(height: 22),
+
+                      // Today's Queue + Clinical Profile Details
+                      if (isWideWorkspace)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: AnimatedStaggeredEntrance(
+                                index: 3,
+                                child: _buildTodayQueueCard(context, todayAppointments),
+                              ),
+                            ),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              flex: 6,
+                              child: AnimatedStaggeredEntrance(
+                                index: 4,
+                                child: _buildClinicalProfileCard(context),
+                              ),
+                            ),
+                          ],
+                        )
+                      else ...[
+                        AnimatedStaggeredEntrance(
+                          index: 3,
+                          child: _buildTodayQueueCard(context, todayAppointments),
+                        ),
+                        const SizedBox(height: 18),
+                        AnimatedStaggeredEntrance(
+                          index: 4,
+                          child: _buildClinicalProfileCard(context),
+                        ),
+                      ],
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDarkHeroHeader(
+    BuildContext context, {
+    required bool isDesktop,
+    required String firstName,
+    required int todayCount,
+    required int pendingCount,
+  }) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -52,297 +212,533 @@ class DashboardOverviewSection extends StatelessWidget {
           ],
         ),
       ),
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Executive Clinical Hero Banner inside dark top header (matches customer app)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [DoctorConstants.primaryTeal, DoctorConstants.primaryTealDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: DoctorConstants.primaryTeal.withValues(alpha: 0.28),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        DoctorAvatarWidget(
-                          name: doctor.name,
-                          profilePhoto: doctor.profilePhoto,
-                          radius: 28,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          textColor: Colors.white,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  Text(
-                                    'Welcome, ${doctor.name}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.verified_rounded, color: Colors.white, size: 14),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Verified',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${doctor.specialization}  •  ${doctor.hospitalName}',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        _bannerPill(Icons.wb_sunny_outlined, 'Morning: ${doctor.formattedMorning}'),
-                        _bannerPill(Icons.nights_stay_outlined, 'Evening: ${doctor.formattedEvening}'),
-                        _bannerPill(
-                          Icons.event_available_outlined,
-                          'Days: ${doctor.availableDays.join(", ")}',
-                        ),
-                      ],
-                    ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -20,
+            top: 10,
+            child: Container(
+              width: 190,
+              height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    DoctorConstants.primaryTeal.withValues(alpha: 0.28),
+                    Colors.transparent,
                   ],
                 ),
               ),
             ),
-
-            // Rounded Dashboard Panel Container (matches customer app)
-            Container(
-              decoration: BoxDecoration(
-                color: sheetBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Drag Handle Pill
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      margin: const EdgeInsets.only(top: 12, bottom: 16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-
-                  // Top Shortcut Row: Avatar + Greeting + Schedule Shortcut
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDesktop) ...[
                   Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => onNavigateTab(1),
-                        child: Row(
-                          children: [
-                            DoctorAvatarWidget(
-                              name: doctor.name,
-                              profilePhoto: doctor.profilePhoto,
-                              radius: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Dr. $firstName',
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                ),
-                                Text(
-                                  'On Duty • ${todayAppointments.length} visits today',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ],
+                      IconButton(
+                        icon: const Icon(Icons.menu_rounded, color: Colors.white),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => Scaffold.maybeOf(context)?.openDrawer(),
+                      ),
+                      const SizedBox(width: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.asset(
+                          'assets/images/doctor_logo.png',
+                          width: 28,
+                          height: 28,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.medical_services_rounded,
+                            color: DoctorConstants.primaryTeal,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'DiaCare Doctor',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: -0.3,
                         ),
                       ),
                       const Spacer(),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onNavigateTab(2),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: DoctorConstants.primaryTeal.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                      IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(6),
+                        icon: Badge(
+                          isLabelVisible: unreadCount > 0,
+                          label: Text('$unreadCount'),
+                          child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 23),
+                        ),
+                        onPressed: () => onNavigateTab(6),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Welcome,\nDr. $firstName',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.2,
+                              letterSpacing: -0.3,
+                            ),
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.schedule_rounded, color: DoctorConstants.primaryTeal, size: 18),
-                              SizedBox(width: 6),
-                              Text(
-                                'Schedule',
-                                style: TextStyle(
-                                  color: DoctorConstants.primaryTeal,
+                          const SizedBox(height: 6),
+                          Text(
+                            '${doctor.specialization} • ${doctor.hospitalName}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          GestureDetector(
+                            onTap: () => onNavigateTab(4),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: DoctorConstants.primaryTeal,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: DoctorConstants.primaryTeal.withValues(alpha: 0.35),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                '$todayCount Visits Today • $pendingCount Pending',
+                                style: const TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-
-                  Text(
-                    'Practice Overview',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 14),
-
-                  // KPI Grid
-                  GridView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: kpiColumns,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      mainAxisExtent: 146,
                     ),
-                    children: [
-                      AnimatedStaggeredEntrance(
-                        index: 1,
-                        child: StatMetricCard(
-                          title: 'Pending Requests',
-                          value: '$pendingCount',
-                          subtitle: 'Awaiting your approval',
-                          icon: Icons.pending_actions_rounded,
-                          color: DoctorConstants.statusWarning,
+                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: DoctorConstants.primaryTeal.withValues(alpha: 0.6),
+                          width: 2,
                         ),
                       ),
-                      AnimatedStaggeredEntrance(
-                        index: 2,
-                        child: StatMetricCard(
-                          title: "Today's Visits",
-                          value: '${todayAppointments.length}',
-                          subtitle: 'Scheduled consultations',
-                          icon: Icons.calendar_today_rounded,
-                          color: DoctorConstants.primaryTeal,
-                        ),
+                      child: DoctorAvatarWidget(
+                        name: doctor.name,
+                        profilePhoto: doctor.profilePhoto,
+                        radius: 34,
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
+                        textColor: Colors.white,
                       ),
-                      AnimatedStaggeredEntrance(
-                        index: 3,
-                        child: StatMetricCard(
-                          title: 'Patients Treated',
-                          value: '$totalPatientsCount',
-                          subtitle: 'Active clinical records',
-                          icon: Icons.groups_rounded,
-                          color: DoctorConstants.statusNormal,
-                        ),
-                      ),
-                      AnimatedStaggeredEntrance(
-                        index: 4,
-                        child: StatMetricCard(
-                          title: 'Available Days',
-                          value: '${doctor.availableDays.length}/7',
-                          subtitle: 'Weekly consultation days',
-                          icon: Icons.schedule_rounded,
-                          color: DoctorConstants.accentBlue,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Two-column Workspace: Today's Queue + Clinical Profile Summary
-                  if (isWideWorkspace)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: AnimatedStaggeredEntrance(
-                            index: 5,
-                            child: _buildTodayQueueCard(context, todayAppointments),
-                          ),
-                        ),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          flex: 6,
-                          child: AnimatedStaggeredEntrance(
-                            index: 6,
-                            child: _buildClinicalProfileCard(context),
-                          ),
-                        ),
-                      ],
-                    )
-                  else ...[
-                    AnimatedStaggeredEntrance(
-                      index: 5,
-                      child: _buildClinicalProfileCard(context),
-                    ),
-                    const SizedBox(height: 20),
-                    AnimatedStaggeredEntrance(
-                      index: 6,
-                      child: _buildTodayQueueCard(context, todayAppointments),
                     ),
                   ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopShortcutBar(BuildContext context, String firstName, bool isDark) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => onNavigateTab(1),
+          child: Row(
+            children: [
+              DoctorAvatarWidget(
+                name: doctor.name,
+                profilePhoto: doctor.profilePhoto,
+                radius: 20,
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hello, Dr. $firstName 👋',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    'Profile & Settings',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        GestureDetector(
+          onTap: () => onNavigateTab(2),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark ? DoctorConstants.surfaceDark : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTeal, size: 18),
+                SizedBox(width: 6),
+                Text(
+                  'Schedule',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: DoctorConstants.primaryTeal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeatureCardShell(
+    BuildContext context, {
+    required bool isDark,
+    required IconData icon,
+    required Color accentColor,
+    required String title,
+    required String actionLabel,
+    required VoidCallback onAction,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? DoctorConstants.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: accentColor, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  backgroundColor: accentColor.withValues(alpha: 0.1),
+                  foregroundColor: accentColor,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTodayConsultationsCard(
+    BuildContext context, {
+    required List<AppointmentItem> todayAppointments,
+    required int completedToday,
+    required bool isDark,
+  }) {
+    final total = todayAppointments.length;
+    final progress = total == 0 ? 0.0 : (completedToday / total).clamp(0.0, 1.0);
+    return _buildFeatureCardShell(
+      context,
+      isDark: isDark,
+      icon: Icons.calendar_today_rounded,
+      accentColor: DoctorConstants.primaryTeal,
+      title: "Today's Consultations",
+      actionLabel: 'View Visits',
+      onAction: () => onNavigateTab(4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '$total',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'scheduled • $completedToday completed',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: total == 0 ? 0.15 : progress.clamp(0.15, 1.0),
+              minHeight: 8,
+              backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              valueColor: const AlwaysStoppedAnimation<Color>(DoctorConstants.primaryTeal),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Total patients treated: $totalPatientsCount',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingRequestsCard(
+    BuildContext context, {
+    required List<PatientRequestItem> pendingRequests,
+    required bool isDark,
+  }) {
+    final pendingCount = pendingRequests.length;
+    return _buildFeatureCardShell(
+      context,
+      isDark: isDark,
+      icon: Icons.pending_actions_rounded,
+      accentColor: DoctorConstants.statusWarning,
+      title: 'Patient Requests',
+      actionLabel: 'Review',
+      onAction: () => onNavigateTab(3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '$pendingCount',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'awaiting your approval',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (pendingRequests.isEmpty)
+            const Text(
+              'All patient requests have been reviewed.',
+              style: TextStyle(fontSize: 13, color: DoctorConstants.statusNormal, fontWeight: FontWeight.w600),
+            )
+          else
+            Text(
+              'Next: ${pendingRequests.first.patientName} (${pendingRequests.first.requestedSlot})',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScheduleSummaryCard(BuildContext context, bool isDark) {
+    return _buildFeatureCardShell(
+      context,
+      isDark: isDark,
+      icon: Icons.schedule_rounded,
+      accentColor: DoctorConstants.accentBlue,
+      title: 'Consultation Timings',
+      actionLabel: 'Edit Schedule',
+      onAction: () => onNavigateTab(2),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          _slotChip(Icons.wb_sunny_outlined, 'Morning: ${doctor.formattedMorning}', isDark),
+          _slotChip(Icons.nights_stay_outlined, 'Evening: ${doctor.formattedEvening}', isDark),
+          _slotChip(Icons.event_available_outlined, '${doctor.availableDays.length}/7 Days Active', isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _slotChip(IconData icon, String label, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: DoctorConstants.primaryTeal),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF334155),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClinicalProfileHighlightCard(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => onNavigateTab(1),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [DoctorConstants.primaryTeal, DoctorConstants.primaryTealDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: DoctorConstants.primaryTeal.withValues(alpha: 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.medical_services_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Clinical Profile & Availability',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${doctor.hospitalName} • ${doctor.specialization}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                  ),
                 ],
               ),
             ),
+            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
           ],
         ),
       ),
@@ -514,28 +910,6 @@ class DashboardOverviewSection extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _bannerPill(IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 15),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w500),
-          ),
-        ],
       ),
     );
   }

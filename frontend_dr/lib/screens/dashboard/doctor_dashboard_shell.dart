@@ -110,7 +110,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
     final bottomIdx = _bottomNavMenuIndices.indexOf(_selectedIndex);
 
     return Scaffold(
-      appBar: isDesktop
+      appBar: (isDesktop || _selectedIndex == 0)
           ? null
           : AppBar(
               title: Text(_menuItems[_selectedIndex].title),
@@ -133,7 +133,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
               child: _buildSidebar(
                 context,
                 doctor: doctor,
-                unreadCount: unreadCount,
+                unreadCount: _notifications.where((n) => !n.isRead).length,
                 pendingReqCount: pendingReqCount,
                 isDrawer: true,
               ),
@@ -146,7 +146,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
               child: _buildSidebar(
                 context,
                 doctor: doctor,
-                unreadCount: unreadCount,
+                unreadCount: _notifications.where((n) => !n.isRead).length,
                 pendingReqCount: pendingReqCount,
                 isDrawer: false,
               ),
@@ -159,7 +159,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
                     context,
                     title: _menuItems[_selectedIndex].title,
                     doctor: doctor,
-                    unreadCount: unreadCount,
+                    unreadCount: _notifications.where((n) => !n.isRead).length,
                   ),
                 Expanded(
                   child: AnimatedSwitcher(
@@ -179,49 +179,12 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
       ),
       bottomNavigationBar: isDesktop
           ? null
-          : NavigationBar(
+          : _AnimatedDoctorNavBar(
               selectedIndex: bottomIdx >= 0 ? bottomIdx : 0,
-              indicatorColor: DoctorConstants.primaryTealLight,
-              elevation: 3,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (idx) {
+              pendingReqCount: pendingReqCount,
+              onSelect: (idx) {
                 setState(() => _selectedIndex = _bottomNavMenuIndices[idx]);
               },
-              destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded, color: DoctorConstants.primaryTeal),
-                  label: 'Dashboard',
-                ),
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: pendingReqCount > 0,
-                    label: Text('$pendingReqCount'),
-                    child: const Icon(Icons.pending_actions_outlined),
-                  ),
-                  selectedIcon: Badge(
-                    isLabelVisible: pendingReqCount > 0,
-                    label: Text('$pendingReqCount'),
-                    child: const Icon(Icons.pending_actions_rounded, color: DoctorConstants.primaryTeal),
-                  ),
-                  label: 'Requests',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.calendar_month_outlined),
-                  selectedIcon: Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTeal),
-                  label: 'Visits',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.schedule_outlined),
-                  selectedIcon: Icon(Icons.schedule_rounded, color: DoctorConstants.primaryTeal),
-                  label: 'Schedule',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.badge_outlined),
-                  selectedIcon: Icon(Icons.badge_rounded, color: DoctorConstants.primaryTeal),
-                  label: 'Profile',
-                ),
-              ],
             ),
     );
   }
@@ -551,6 +514,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
           requests: _requests,
           appointments: _appointments,
           totalPatientsCount: _history.length + 24,
+          unreadCount: _notifications.where((n) => !n.isRead).length,
           onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
         );
       case 1:
@@ -598,6 +562,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
           requests: _requests,
           appointments: _appointments,
           totalPatientsCount: _history.length + 24,
+          unreadCount: _notifications.where((n) => !n.isRead).length,
           onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
         );
     }
@@ -609,4 +574,143 @@ class _MenuItem {
   final IconData icon;
   final String section;
   const _MenuItem(this.title, this.icon, this.section);
+}
+
+class _AnimatedDoctorNavBar extends StatelessWidget {
+  final int selectedIndex;
+  final int pendingReqCount;
+  final ValueChanged<int> onSelect;
+
+  const _AnimatedDoctorNavBar({
+    required this.selectedIndex,
+    required this.pendingReqCount,
+    required this.onSelect,
+  });
+
+  static const List<({String label, IconData icon, IconData activeIcon})> _items = [
+    (label: 'Dashboard', icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded),
+    (label: 'Requests', icon: Icons.pending_actions_outlined, activeIcon: Icons.pending_actions_rounded),
+    (label: 'Visits', icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded),
+    (label: 'Schedule', icon: Icons.schedule_outlined, activeIcon: Icons.schedule_rounded),
+    (label: 'Profile', icon: Icons.badge_outlined, activeIcon: Icons.badge_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? DoctorConstants.surfaceDark : Colors.white;
+    final pillColor = isDark
+        ? DoctorConstants.primaryTeal.withValues(alpha: 0.22)
+        : DoctorConstants.primaryTealLight;
+    final inactiveColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+
+    final count = _items.length;
+    final clampedIndex = selectedIndex.clamp(0, count - 1);
+    final alignX = -1.0 + (2.0 * clampedIndex) / (count - 1);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.07),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 70,
+          child: Stack(
+            children: [
+              // Smoothly gliding pill indicator
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment(alignX, -0.45),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / count,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      width: 60,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: pillColor,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: List.generate(count, (index) {
+                  final item = _items[index];
+                  final isSelected = index == clampedIndex;
+                  final iconWidget = Icon(
+                    isSelected ? item.activeIcon : item.icon,
+                    key: ValueKey<bool>(isSelected),
+                    size: 23,
+                    color: isSelected ? DoctorConstants.primaryTeal : inactiveColor,
+                  );
+
+                  return Expanded(
+                    child: InkWell(
+                      onTap: () => onSelect(index),
+                      splashColor: DoctorConstants.primaryTeal.withValues(alpha: 0.12),
+                      highlightColor: Colors.transparent,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedScale(
+                            scale: isSelected ? 1.12 : 1.0,
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutBack,
+                            child: SizedBox(
+                              height: 32,
+                              child: Center(
+                                child: index == 1 && pendingReqCount > 0
+                                    ? Badge(
+                                        label: Text('$pendingReqCount'),
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 200),
+                                          child: iconWidget,
+                                        ),
+                                      )
+                                    : AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 200),
+                                        child: iconWidget,
+                                      ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 220),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected ? DoctorConstants.primaryTeal : inactiveColor,
+                            ),
+                            child: Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
