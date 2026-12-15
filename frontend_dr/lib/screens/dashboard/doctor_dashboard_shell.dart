@@ -182,6 +182,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
           : NavigationBar(
               selectedIndex: bottomIdx >= 0 ? bottomIdx : 0,
               indicatorColor: DoctorConstants.primaryTealLight,
+              elevation: 3,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: (idx) {
                 setState(() => _selectedIndex = _bottomNavMenuIndices[idx]);
@@ -189,7 +190,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
               destinations: [
                 const NavigationDestination(
                   icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded, color: DoctorConstants.primaryTealDark),
+                  selectedIcon: Icon(Icons.dashboard_rounded, color: DoctorConstants.primaryTeal),
                   label: 'Dashboard',
                 ),
                 NavigationDestination(
@@ -201,23 +202,23 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
                   selectedIcon: Badge(
                     isLabelVisible: pendingReqCount > 0,
                     label: Text('$pendingReqCount'),
-                    child: const Icon(Icons.pending_actions_rounded, color: DoctorConstants.primaryTealDark),
+                    child: const Icon(Icons.pending_actions_rounded, color: DoctorConstants.primaryTeal),
                   ),
                   label: 'Requests',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.calendar_month_outlined),
-                  selectedIcon: Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTealDark),
+                  selectedIcon: Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTeal),
                   label: 'Visits',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.schedule_outlined),
-                  selectedIcon: Icon(Icons.schedule_rounded, color: DoctorConstants.primaryTealDark),
+                  selectedIcon: Icon(Icons.schedule_rounded, color: DoctorConstants.primaryTeal),
                   label: 'Schedule',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.badge_outlined),
-                  selectedIcon: Icon(Icons.badge_rounded, color: DoctorConstants.primaryTealDark),
+                  selectedIcon: Icon(Icons.badge_rounded, color: DoctorConstants.primaryTeal),
                   label: 'Profile',
                 ),
               ],
@@ -355,7 +356,9 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [DoctorConstants.primaryTeal, DoctorConstants.accentBlue],
+                            colors: [DoctorConstants.primaryTeal, DoctorConstants.primaryTealDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(12),
                         ),

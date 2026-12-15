@@ -8,6 +8,7 @@ import 'providers/theme_provider.dart';
 import 'screens/auth/doctor_login_screen.dart';
 import 'screens/auth/doctor_profile_setup_screen.dart';
 import 'screens/dashboard/doctor_dashboard_shell.dart';
+import 'screens/onboarding/doctor_splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +45,7 @@ class DiaCareDoctorApp extends StatelessWidget {
       theme: DoctorTheme.lightTheme,
       darkTheme: DoctorTheme.darkTheme,
       themeMode: themeProv.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: const DoctorAuthGate(),
+      home: const DoctorSplashScreen(),
     );
   }
 }

@@ -27,9 +27,8 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  final List<TextEditingController> _controllers =
-      List.generate(4, (_) => TextEditingController());
-  final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
+  final _formKey = GlobalKey<FormState>();
+  final _otpController = TextEditingController();
 
   int _resendCountdown = 30;
   Timer? _timer;
@@ -45,10 +44,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     _timer?.cancel();
     setState(() => _resendCountdown = 30);
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendCountdown > 0) {
-        setState(() => _resendCountdown--);
-      } else {
+      if (_resendCountdown <= 1) {
         timer.cancel();
+        if (mounted) setState(() => _resendCountdown = 0);
+      } else {
+        if (mounted) setState(() => _resendCountdown--);
       }
     });
   }
@@ -56,23 +56,16 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (var c in _controllers) {
-      c.dispose();
-    }
-    for (var f in _focusNodes) {
-      f.dispose();
-    }
+    _otpController.dispose();
     super.dispose();
   }
 
-  String get _enteredOtp => _controllers.map((c) => c.text).join();
-
   void _autoFillDemoOtp() {
     const demo = '1234';
-    for (int i = 0; i < 4; i++) {
-      _controllers[i].text = demo[i];
-    }
-    _focusNodes.last.unfocus();
+    _otpController.text = demo;
+    _otpController.selection = TextSelection.fromPosition(
+      const TextPosition(offset: demo.length),
+    );
     setState(() {});
   }
 
@@ -101,17 +94,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Future<void> _handleVerify() async {
-    final otp = _enteredOtp;
-    if (otp.length != 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter all 4 digits of the OTP'),
-          backgroundColor: AppConstants.statusDanger,
-        ),
-      );
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
+    final otp = _otpController.text.trim();
     setState(() => _isLoading = true);
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.verifyOtp(
@@ -168,295 +153,210 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final otp = _enteredOtp;
-    final isOtpComplete = otp.length == 4;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? AppConstants.bgDark : Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? AppConstants.bgDark : Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E293B)),
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: isDark ? Colors.white : const Color(0xFF1E293B),
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
-          'Verification',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1E293B),
-          ),
-        ),
+        title: const Text('Verification'),
         centerTitle: true,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 12),
-
-              // Friendly Header Icon
-              Center(
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: AppConstants.primaryTealLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.mark_email_read_rounded,
-                    color: AppConstants.primaryTeal,
-                    size: 40,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Title
-              const Text(
-                'Enter Verification Code',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                  letterSpacing: -0.3,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // Subtitle with Phone Number
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Sent to +91 ${widget.phone}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Change',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppConstants.primaryTeal,
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Container(
+                        width: 80,
+                        height: 80,
+                        decoration: const BoxDecoration(
+                          color: AppConstants.primaryTealLight,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.mark_email_read_rounded,
+                          color: AppConstants.primaryTeal,
+                          size: 40,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
-              // Demo OTP Helper Banner (Static 1234)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.key_rounded, color: Color(0xFF16A34A), size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            'Demo Static OTP',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF166534),
-                            ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Enter Verification Code',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Sent to +91 ${widget.phone}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w500,
                           ),
-                          Text(
-                            'Your 4-digit code is 1234',
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: const Text(
+                            'Change',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF14532D),
+                              color: AppConstants.primaryTeal,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.key_rounded, color: Color(0xFF16A34A), size: 22),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Demo Static OTP',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF166534),
+                                  ),
+                                ),
+                                Text(
+                                  'Your 4-digit code is 1234',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF14532D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              backgroundColor: const Color(0xFFDCFCE7),
+                              foregroundColor: const Color(0xFF15803D),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            onPressed: _autoFillDemoOtp,
+                            icon: const Icon(Icons.touch_app_rounded, size: 16),
+                            label: const Text(
+                              'Auto Fill',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        backgroundColor: const Color(0xFFDCFCE7),
-                        foregroundColor: const Color(0xFF15803D),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _otpController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 12,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
-                      onPressed: _autoFillDemoOtp,
-                      icon: const Icon(Icons.touch_app_rounded, size: 16),
-                      label: const Text(
-                        'Auto Fill',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        hintText: '••••',
+                        counterText: '',
                       ),
+                      validator: (val) {
+                        final code = (val ?? '').trim();
+                        if (code.length != 4) return 'Enter the 4-digit OTP';
+                        return null;
+                      },
+                      onFieldSubmitted: (_) => _handleVerify(),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _handleVerify,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.verified_rounded, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Verify & Proceed'),
+                                ],
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: _resendCountdown > 0
+                          ? Text(
+                              'Resend OTP in $_resendCountdown s',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            )
+                          : TextButton.icon(
+                              onPressed: _isLoading ? null : _handleResendOtp,
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Resend OTP'),
+                            ),
                     ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 32),
-
-              // 4 Individual OTP Input Boxes
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(4, (index) {
-                  return SizedBox(
-                    width: 62,
-                    height: 68,
-                    child: TextFormField(
-                      controller: _controllers[index],
-                      focusNode: _focusNodes[index],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      maxLength: 1,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        counterText: '',
-                        filled: true,
-                        fillColor: _controllers[index].text.isNotEmpty
-                            ? AppConstants.primaryTealLight.withValues(alpha: 0.5)
-                            : Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: _controllers[index].text.isNotEmpty
-                                ? AppConstants.primaryTeal
-                                : const Color(0xFFE2E8F0),
-                            width: 1.5,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: AppConstants.primaryTeal,
-                            width: 2.2,
-                          ),
-                        ),
-                      ),
-                      onChanged: (value) {
-                        setState(() {});
-                        if (value.isNotEmpty) {
-                          if (index < 3) {
-                            _focusNodes[index + 1].requestFocus();
-                          } else {
-                            _focusNodes[index].unfocus();
-                            _handleVerify();
-                          }
-                        } else if (value.isEmpty && index > 0) {
-                          _focusNodes[index - 1].requestFocus();
-                        }
-                      },
-                    ),
-                  );
-                }),
-              ),
-
-              const SizedBox(height: 28),
-
-              // Resend OTP / Timer
-              Center(
-                child: _resendCountdown > 0
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.timer_outlined, size: 16, color: Color(0xFF64748B)),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Resend OTP in ${_resendCountdown}s',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      )
-                    : TextButton(
-                        onPressed: _handleResendOtp,
-                        child: const Text(
-                          'Resend OTP',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppConstants.primaryTeal,
-                          ),
-                        ),
-                      ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // "Verify & Proceed" Button
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isOtpComplete
-                        ? AppConstants.primaryTeal
-                        : const Color(0xFFE2E8F0),
-                    foregroundColor: isOtpComplete
-                        ? Colors.white
-                        : const Color(0xFF94A3B8),
-                    elevation: isOtpComplete ? 2 : 0,
-                    shadowColor: AppConstants.primaryTeal.withValues(alpha: 0.35),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: (isOtpComplete && !_isLoading) ? _handleVerify : null,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Text(
-                          'Verify & Proceed',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
