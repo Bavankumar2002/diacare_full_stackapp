@@ -195,18 +195,18 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
 
                       // Top Shortcut Row: Avatar + Greeting + Schedule Shortcut
                       _buildTopShortcutBar(context, doctor, firstName, isDark),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 18),
 
                       // Section Heading (matches "Your Trackers")
                       Text(
                         'Your Practice',
                         style: TextStyle(
-                          fontSize: 19,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.bold,
                           color: isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
                       // Patient Name Schedule Cards + 30-Min Before Alert
                       _buildPatientScheduleCardsSection(
@@ -366,13 +366,13 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.notifications_outlined, color: DoctorConstants.primaryTeal, size: 18),
+                  const Icon(Icons.notifications_outlined, color: DoctorConstants.primaryTeal, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Automatic 30-min prior alerts armed for ${_alertEnabledIds.length} scheduled patient(s)',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.2,
                         fontWeight: FontWeight.w600,
                         color: isDark ? const Color(0xFFCBD5E1) : DoctorConstants.primaryTealDark,
                       ),
@@ -383,7 +383,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
             ),
           ],
           if (todayAppointments.isEmpty)
-            const Text('No patient consultations scheduled for today.')
+            const Text('No patient consultations scheduled for today.', style: TextStyle(fontSize: 12.5))
           else ...[
             Builder(
               builder: (context) {
@@ -403,7 +403,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                         Text(
                           'Patient ${safeIdx + 1} of $total',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                           ),
@@ -413,7 +413,9 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                             IconButton(
                               tooltip: 'Previous patient',
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.chevron_left_rounded),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.chevron_left_rounded, size: 20),
                               onPressed: safeIdx > 0
                                   ? () => setState(() => _currentPatientIndex = safeIdx - 1)
                                   : null,
@@ -421,7 +423,9 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                             IconButton(
                               tooltip: 'Next patient',
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.chevron_right_rounded),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.chevron_right_rounded, size: 20),
                               onPressed: safeIdx < total - 1
                                   ? () => setState(() => _currentPatientIndex = safeIdx + 1)
                                   : null,
@@ -445,10 +449,10 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                       ),
                       child: Container(
                         key: ValueKey<String>(a.id),
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: (isScheduled && alertOn)
                                 ? DoctorConstants.primaryTeal.withValues(alpha: 0.35)
@@ -459,27 +463,36 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                DoctorAvatarWidget(name: a.patientName, profilePhoto: '', radius: 22),
-                                const SizedBox(width: 12),
+                                DoctorAvatarWidget(name: a.patientName, profilePhoto: '', radius: 19),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         a.patientName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 15.5,
+                                          fontSize: 13.8,
                                           fontWeight: FontWeight.w700,
                                           color: isDark ? Colors.white : const Color(0xFF0F172A),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        '${a.age} yrs • ${a.visitType} • ${a.id}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          '${a.age} yrs • ${a.visitType} • ${a.id}',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -488,10 +501,14 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                                 if (isScheduled)
                                   IconButton(
                                     tooltip: alertOn ? 'Mute 30-min alert' : 'Enable 30-min alert',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                                     icon: Icon(
                                       alertOn
                                           ? Icons.notifications_active_rounded
                                           : Icons.notifications_off_outlined,
+                                      size: 20,
                                       color: alertOn ? DoctorConstants.statusWarning : Colors.grey,
                                     ),
                                     onPressed: () {
@@ -514,57 +531,63 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                                         ),
                                       );
                                     },
-                                  )
-                                else
-                                  DoctorStatusChip(
-                                    label: a.status,
-                                    color: a.status == 'Completed'
-                                        ? DoctorConstants.statusNormal
-                                        : DoctorConstants.statusDanger,
                                   ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: isDark ? DoctorConstants.surfaceDark : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Icon(Icons.access_time_rounded, size: 15, color: DoctorConstants.primaryTeal),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Scheduled: ${a.timeSlot}',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: DoctorConstants.primaryTeal,
-                                        ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.access_time_rounded, size: 14, color: DoctorConstants.primaryTeal),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'Scheduled: ${a.timeSlot}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: DoctorConstants.primaryTeal,
+                                            ),
+                                          ),
+                                        ],
                                       ),
+                                      if (!isScheduled)
+                                        DoctorStatusChip(
+                                          label: a.status,
+                                          color: a.status == 'Completed'
+                                              ? DoctorConstants.statusNormal
+                                              : DoctorConstants.statusDanger,
+                                        ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 5),
                                   Text(
                                     'Reason: ${a.chiefComplaint}',
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: 11.8,
                                       color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
                                     ),
                                   ),
                                   if (isScheduled) ...[
-                                    const SizedBox(height: 6),
+                                    const SizedBox(height: 5),
                                     Text(
                                       alertOn
                                           ? '30-min alert: Notify at $notifyAt'
                                           : '30-min alert muted',
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 11.2,
                                         fontWeight: FontWeight.w600,
                                         color: alertOn
                                             ? DoctorConstants.statusWarning
@@ -686,7 +709,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                       const Text(
                         'DiaCare Doctor',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                           letterSpacing: -0.3,
@@ -717,26 +740,26 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                           Text(
                             'Welcome,\nDr. $firstName',
                             style: const TextStyle(
-                              fontSize: 22,
+                              fontSize: 19,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                               height: 1.2,
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 5),
                           Text(
                             '${doctor.specialization} • ${doctor.hospitalName}',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               color: Colors.white.withValues(alpha: 0.78),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           GestureDetector(
                             onTap: () => onNavigateTab(4),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: DoctorConstants.primaryTeal,
                                 borderRadius: BorderRadius.circular(20),
@@ -751,7 +774,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                               child: Text(
                                 '$todayCount Visits Today • $pendingCount Pending',
                                 style: const TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
                                 ),
@@ -774,7 +797,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                       child: DoctorAvatarWidget(
                         name: doctor.name,
                         profilePhoto: doctor.profilePhoto,
-                        radius: 34,
+                        radius: 30,
                         backgroundColor: Colors.white.withValues(alpha: 0.14),
                         textColor: Colors.white,
                       ),
@@ -799,7 +822,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               DoctorAvatarWidget(
                 name: doctor.name,
                 profilePhoto: doctor.profilePhoto,
-                radius: 20,
+                radius: 18,
               ),
               const SizedBox(width: 10),
               Column(
@@ -808,7 +831,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                   Text(
                     'Hello, Dr. $firstName 👋',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
@@ -816,7 +839,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                   Text(
                     'Profile & Settings',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade600,
                     ),
                   ),
@@ -829,10 +852,10 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
         GestureDetector(
           onTap: () => onNavigateTab(2),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: isDark ? DoctorConstants.surfaceDark : Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
@@ -840,12 +863,12 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTeal, size: 18),
-                SizedBox(width: 6),
+                Icon(Icons.calendar_month_rounded, color: DoctorConstants.primaryTeal, size: 16),
+                SizedBox(width: 5),
                 Text(
                   'Schedule',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: DoctorConstants.primaryTeal,
                   ),
@@ -869,10 +892,10 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: isDark ? DoctorConstants.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
         ),
@@ -890,42 +913,49 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: accentColor, size: 22),
+                child: Icon(icon, color: accentColor, size: 19),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               TextButton(
                 onPressed: onAction,
                 style: TextButton.styleFrom(
                   backgroundColor: accentColor.withValues(alpha: 0.1),
                   foregroundColor: accentColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 child: Text(
                   actionLabel,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           child,
         ],
       ),
@@ -959,7 +989,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               Text(
                 '$total',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
@@ -968,7 +998,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               Text(
                 'scheduled • $completedToday completed',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 ),
               ),
@@ -1022,7 +1052,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               Text(
                 '$pendingCount',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
@@ -1031,7 +1061,7 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
               Text(
                 'awaiting your approval',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 ),
               ),
@@ -1149,14 +1179,14 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                     'Clinical Profile & Availability',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 16.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     '${doctor.hospitalName} • ${doctor.specialization}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11.8),
                   ),
                 ],
               ),
@@ -2305,20 +2335,22 @@ class PatientRequestsSection extends StatelessWidget {
               child: Card(
                 margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           CircleAvatar(
-                            radius: 22,
+                            radius: 20,
                             backgroundColor: isUrgent
                                 ? DoctorConstants.statusDanger.withValues(alpha: 0.14)
                                 : DoctorConstants.primaryTealLight,
                             child: Text(
                               req.patientName[0],
                               style: TextStyle(
+                                fontSize: 14,
                                 color: isUrgent
                                     ? DoctorConstants.statusDanger
                                     : DoctorConstants.primaryTealDark,
@@ -2331,43 +2363,66 @@ class PatientRequestsSection extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  '${req.patientName} (${req.age} yrs, ${req.gender})',
-                                  style: Theme.of(context).textTheme.titleMedium,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${req.patientName} (${req.age} yrs, ${req.gender})',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                          fontSize: 13.8,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   'Slot: ${req.requestedSlot}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontSize: 11.5,
+                                      ),
                                 ),
                               ],
                             ),
                           ),
-                          if (isUrgent) ...[
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (isUrgent)
                             const DoctorStatusChip(
                               label: 'Urgent',
                               color: DoctorConstants.statusDanger,
                             ),
-                            const SizedBox(width: 6),
-                          ],
                           DoctorStatusChip(label: req.status, color: statusColor),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
                           color: Theme.of(context).scaffoldBackgroundColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(req.symptoms, style: Theme.of(context).textTheme.bodyLarge),
+                        child: Text(
+                          req.symptoms,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                        ),
                       ),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 250),
                         child: req.status == 'Pending'
                             ? Padding(
                                 key: ValueKey('actions-${req.id}'),
-                                padding: const EdgeInsets.only(top: 14),
+                                padding: const EdgeInsets.only(top: 12),
                                 child: Row(
                                   children: [
                                     Expanded(
@@ -2375,9 +2430,13 @@ class PatientRequestsSection extends StatelessWidget {
                                         onPressed: () => onUpdateStatus(req.id, 'Accepted'),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: DoctorConstants.statusNormal,
-                                          minimumSize: const Size(0, 44),
+                                          minimumSize: const Size(0, 42),
+                                          textStyle: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                        icon: const Icon(Icons.check_rounded, size: 18),
+                                        icon: const Icon(Icons.check_rounded, size: 17),
                                         label: const Text('Accept'),
                                       ),
                                     ),
@@ -2388,9 +2447,16 @@ class PatientRequestsSection extends StatelessWidget {
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor: DoctorConstants.statusDanger,
                                           side: const BorderSide(color: DoctorConstants.statusDanger),
-                                          minimumSize: const Size(0, 44),
+                                          minimumSize: const Size(0, 42),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(DoctorConstants.buttonRadius),
+                                          ),
+                                          textStyle: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                        icon: const Icon(Icons.close_rounded, size: 18),
+                                        icon: const Icon(Icons.close_rounded, size: 17),
                                         label: const Text('Decline'),
                                       ),
                                     ),
@@ -2462,7 +2528,11 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(status),
+                    label: Text(
+                      status,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    visualDensity: VisualDensity.compact,
                     selected: selected,
                     selectedColor: DoctorConstants.primaryTealLight,
                     onSelected: (_) => setState(() => _filter = status),
@@ -2490,55 +2560,95 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
                 child: Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
+                    padding: const EdgeInsets.all(15),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            apt.visitType == 'Video'
-                                ? Icons.videocam_rounded
-                                : Icons.local_hospital_rounded,
-                            color: color,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${apt.patientName} (${apt.age} yrs)',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${apt.dateLabel} • ${apt.timeSlot} • ${apt.visitType}',
-                                style: TextStyle(color: color, fontWeight: FontWeight.w500, fontSize: 12.5),
+                              child: Icon(
+                                apt.visitType == 'Video'
+                                    ? Icons.videocam_rounded
+                                    : Icons.local_hospital_rounded,
+                                color: color,
+                                size: 20,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                apt.chiefComplaint,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        apt.status == 'Scheduled'
-                            ? PopupMenuButton<String>(
-                                onSelected: (val) => widget.onUpdateStatus(apt.id, val),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'Completed', child: Text('Mark Completed')),
-                                  PopupMenuItem(value: 'Cancelled', child: Text('Cancel Appointment')),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      '${apt.patientName} (${apt.age} yrs)',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13.8,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${apt.dateLabel} • ${apt.timeSlot} • ${apt.visitType}',
+                                    style: TextStyle(
+                                      color: color,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 11.8,
+                                    ),
+                                  ),
                                 ],
-                                child: DoctorStatusChip(label: apt.status, color: color),
-                              )
-                            : DoctorStatusChip(label: apt.status, color: color),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            apt.chiefComplaint,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 12.2,
+                                  height: 1.35,
+                                ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              apt.status == 'Scheduled' ? 'Tap status to update' : 'Visit #${apt.id}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11),
+                            ),
+                            apt.status == 'Scheduled'
+                                ? PopupMenuButton<String>(
+                                    onSelected: (val) => widget.onUpdateStatus(apt.id, val),
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(value: 'Completed', child: Text('Mark Completed')),
+                                      PopupMenuItem(value: 'Cancelled', child: Text('Cancel Appointment')),
+                                    ],
+                                    child: DoctorStatusChip(label: apt.status, color: color),
+                                  )
+                                : DoctorStatusChip(label: apt.status, color: color),
+                          ],
+                        ),
                       ],
                     ),
                   ),

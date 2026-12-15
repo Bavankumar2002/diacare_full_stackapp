@@ -9,7 +9,7 @@ import '../../core/constants.dart';
 import '../../core/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/diabetic_illustration.dart';
-import '../subscription/premium_offer_screen.dart';
+import 'otp_verification_screen.dart';
 
 class PhoneLoginScreen extends StatefulWidget {
   const PhoneLoginScreen({super.key});
@@ -86,14 +86,11 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
         ),
       );
 
-      // Navigate to Cost / Premium Offer Screen first, which then proceeds to OTP Verification Screen
+      // Navigate directly to OTP Verification Screen
       Navigator.of(context).push(
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
-              PremiumOfferScreen(
-            phone: phone,
-            isRegistrationFlow: true,
-          ),
+              OtpVerificationScreen(phone: phone),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             const begin = Offset(1.0, 0.0);
             const end = Offset.zero;

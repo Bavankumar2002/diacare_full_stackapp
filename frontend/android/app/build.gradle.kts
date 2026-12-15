@@ -4,7 +4,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val appMinSdk: Int = 23
+val appMinSdk: Int = 24
 
 android {
     namespace = "com.diacare.app.diacare"
