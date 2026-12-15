@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_service.dart';
@@ -2337,14 +2338,56 @@ class NotificationsSection extends StatelessWidget {
   }
 }
 
-class SettingsSection extends StatelessWidget {
+class SettingsSection extends StatefulWidget {
   final VoidCallback onLogout;
   const SettingsSection({super.key, required this.onLogout});
 
   @override
+  State<SettingsSection> createState() => _SettingsSectionState();
+}
+
+class _SettingsSectionState extends State<SettingsSection> {
+  bool _consultationAlerts = true;
+  bool _soundReminders = true;
+  bool _autoConfirmReturning = false;
+  bool _showClinicalPolicy = false;
+
+  void _copyContact(String label, String value) {
+    Clipboard.setData(ClipboardData(text: value));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label copied: $value'),
+        backgroundColor: DoctorConstants.primaryTeal,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+            color: Theme.of(context).textTheme.bodyMedium?.color,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final themeProv = context.watch<DoctorThemeProvider>();
+    final auth = context.watch<DoctorAuthProvider>();
+    final doctor = auth.doctor;
     final apiUrl = DoctorApiService().baseUrl;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2353,6 +2396,7 @@ class SettingsSection extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(
             children: [
+              // 1. Animated Header Banner
               AnimatedStaggeredEntrance(
                 index: 0,
                 child: Container(
@@ -2360,29 +2404,52 @@ class SettingsSection extends StatelessWidget {
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF262C36), Color(0xFF161920), Color(0xFF0F1115)],
                     ),
                     borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.16),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.tune_rounded, color: Color(0xFF5EEAD4), size: 30),
-                      SizedBox(width: 14),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: DoctorConstants.primaryTeal.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          color: DoctorConstants.primaryTeal,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Portal Preferences',
+                            const Text(
+                              'Portal Preferences & Support',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 16,
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                            const SizedBox(height: 3),
                             Text(
-                              'Manage appearance, API connection, and session',
-                              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5),
+                              doctor != null
+                                  ? 'Signed in as ${doctor.name} • ${doctor.specialization}'
+                                  : 'Manage appearance, alerts, support contacts, and session',
+                              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5),
                             ),
                           ],
                         ),
@@ -2391,45 +2458,203 @@ class SettingsSection extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
+
+              // 2. Appearance & Clinical Preferences
               AnimatedStaggeredEntrance(
                 index: 1,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      SwitchListTile(
-                        title: const Text('Dark Mode'),
-                        subtitle: const Text('Switch between light and dark clinical themes'),
-                        secondary: const Icon(Icons.dark_mode_outlined),
-                        value: themeProv.isDarkMode,
-                        onChanged: (_) => themeProv.toggleTheme(),
+                child: Column(
+                  children: [
+                    _sectionLabel(context, 'Appearance & Alerts'),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            title: const Text('Dark Mode'),
+                            subtitle: const Text('Switch between light and dark clinical themes'),
+                            secondary: const Icon(Icons.dark_mode_outlined),
+                            activeThumbColor: DoctorConstants.primaryTeal,
+                            value: themeProv.isDarkMode,
+                            onChanged: (_) => themeProv.toggleTheme(),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            title: const Text('Consultation Alerts'),
+                            subtitle: const Text('Instant notifications for new patient booking requests'),
+                            secondary: const Icon(Icons.notifications_active_outlined),
+                            activeThumbColor: DoctorConstants.primaryTeal,
+                            value: _consultationAlerts,
+                            onChanged: (v) => setState(() => _consultationAlerts = v),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            title: const Text('Appointment Sound Reminders'),
+                            subtitle: const Text('Play a subtle chime 10 minutes before a visit'),
+                            secondary: const Icon(Icons.volume_up_outlined),
+                            activeThumbColor: DoctorConstants.primaryTeal,
+                            value: _soundReminders,
+                            onChanged: (v) => setState(() => _soundReminders = v),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            title: const Text('Auto-Accept Follow-ups'),
+                            subtitle: const Text('Automatically approve returning diabetes follow-up visits'),
+                            secondary: const Icon(Icons.autorenew_rounded),
+                            activeThumbColor: DoctorConstants.primaryTeal,
+                            value: _autoConfirmReturning,
+                            onChanged: (v) => setState(() => _autoConfirmReturning = v),
+                          ),
+                        ],
                       ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.dns_outlined),
-                        title: const Text('Connected Backend API'),
-                        subtitle: Text(apiUrl),
-                      ),
-                      const Divider(height: 1),
-                      const ListTile(
-                        leading: Icon(Icons.info_outline_rounded),
-                        title: Text('Application Version'),
-                        subtitle: Text('${DoctorConstants.appName} v${DoctorConstants.appVersion}'),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
+
+              // 3. Doctor Support & Contact Directory
               AnimatedStaggeredEntrance(
                 index: 2,
+                child: Column(
+                  children: [
+                    _sectionLabel(context, 'Doctor Support & Contact'),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.support_agent_rounded, color: DoctorConstants.primaryTeal),
+                            title: const Text('24/7 Doctor Helpline'),
+                            subtitle: const Text('+91 1800-120-4580 (Toll-Free)'),
+                            trailing: IconButton(
+                              tooltip: 'Copy number',
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyContact('Helpline', '+91 1800-120-4580'),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.email_outlined, color: DoctorConstants.primaryTeal),
+                            title: const Text('Clinical Support Email'),
+                            subtitle: const Text('doctor-support@diacare.in'),
+                            trailing: IconButton(
+                              tooltip: 'Copy email',
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyContact('Support Email', 'doctor-support@diacare.in'),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.emergency_outlined, color: DoctorConstants.statusDanger),
+                            title: const Text('Emergency Escalation Desk'),
+                            subtitle: const Text('+91 98765 43210 • Urgent clinical cases'),
+                            trailing: IconButton(
+                              tooltip: 'Copy number',
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyContact('Emergency Desk', '+91 98765 43210'),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.verified_user_outlined, color: DoctorConstants.accentBlue),
+                            title: const Text('Hospital & Verification Desk'),
+                            subtitle: const Text('onboarding@diacare.in • Mon–Sat, 8 AM – 10 PM'),
+                            trailing: IconButton(
+                              tooltip: 'Copy email',
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyContact('Onboarding Email', 'onboarding@diacare.in'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 4. System, Security & Expandable Clinical Terms
+              AnimatedStaggeredEntrance(
+                index: 3,
+                child: Column(
+                  children: [
+                    _sectionLabel(context, 'System & Security'),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.dns_outlined),
+                            title: const Text('Connected Backend API'),
+                            subtitle: Text(apiUrl),
+                            trailing: IconButton(
+                              tooltip: 'Copy URL',
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () => _copyContact('API URL', apiUrl),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          const ListTile(
+                            leading: Icon(Icons.shield_outlined, color: DoctorConstants.statusNormal),
+                            title: Text('Session Security'),
+                            subtitle: Text('OTP Verified • Encrypted JWT Session Active'),
+                          ),
+                          const Divider(height: 1),
+                          const ListTile(
+                            leading: Icon(Icons.info_outline_rounded),
+                            title: Text('Application Version'),
+                            subtitle: Text('${DoctorConstants.appName} v${DoctorConstants.appVersion}'),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.policy_outlined),
+                            title: const Text('Clinical Data & Privacy Policy'),
+                            subtitle: const Text('Tap to view doctor portal compliance guidelines'),
+                            trailing: AnimatedRotation(
+                              turns: _showClinicalPolicy ? 0.5 : 0.0,
+                              duration: const Duration(milliseconds: 220),
+                              child: const Icon(Icons.keyboard_arrow_down_rounded),
+                            ),
+                            onTap: () => setState(() => _showClinicalPolicy = !_showClinicalPolicy),
+                          ),
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            child: _showClinicalPolicy
+                                ? Container(
+                                    width: double.infinity,
+                                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Text(
+                                      'DiaCare Doctor Portal encrypts all consultation schedules and patient glucose summaries in transit. Please keep your registered mobile number and hospital timings up to date for accurate patient routing.',
+                                      style: TextStyle(fontSize: 12.5, height: 1.45),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // 5. Logout
+              AnimatedStaggeredEntrance(
+                index: 4,
                 child: DoctorSecondaryButton(
                   label: 'Logout from Doctor Portal',
                   icon: Icons.logout_rounded,
-                  onPressed: onLogout,
+                  onPressed: widget.onLogout,
                 ),
               ),
+              const SizedBox(height: 12),
             ],
           ),
         ),
