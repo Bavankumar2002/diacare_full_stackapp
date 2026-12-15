@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,7 +15,7 @@ import '../../widgets/doctor_avatar.dart';
 import '../../widgets/info_card.dart';
 import '../auth/doctor_profile_setup_screen.dart';
 
-class DashboardOverviewSection extends StatelessWidget {
+class DashboardOverviewSection extends StatefulWidget {
   final DoctorModel doctor;
   final List<PatientRequestItem> requests;
   final List<AppointmentItem> appointments;
@@ -33,7 +34,109 @@ class DashboardOverviewSection extends StatelessWidget {
   });
 
   @override
+  State<DashboardOverviewSection> createState() => _DashboardOverviewSectionState();
+}
+
+class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
+  void Function(int) get onNavigateTab => widget.onNavigateTab;
+  final Set<String> _alertEnabledIds = {};
+  final Set<String> _notifiedIds = {};
+  int _currentPatientIndex = 0;
+  Timer? _alertTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final a in widget.appointments) {
+      if (a.status.toLowerCase() == 'scheduled') {
+        _alertEnabledIds.add(a.id);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpcoming30MinAlerts());
+    _alertTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkUpcoming30MinAlerts());
+  }
+
+  @override
+  void dispose() {
+    _alertTimer?.cancel();
+    super.dispose();
+  }
+
+  DateTime? _parseTodayTimeSlot(String timeSlot) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false).firstMatch(timeSlot.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, hour, minute);
+  }
+
+  String _formatTimeOfDay(DateTime dt) {
+    final hour12 = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    final hh = hour12.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm $period';
+  }
+
+  String _minus30Label(String timeSlot) {
+    final dt = _parseTodayTimeSlot(timeSlot);
+    if (dt == null) return '30 min prior';
+    return _formatTimeOfDay(dt.subtract(const Duration(minutes: 30)));
+  }
+
+  List<({AppointmentItem appt, int minutesUntil})> _upcomingWithin30Min() {
+    final now = DateTime.now();
+    final hits = <({AppointmentItem appt, int minutesUntil})>[];
+    for (final a in widget.appointments) {
+      if (a.dateLabel != 'Today' || a.status.toLowerCase() != 'scheduled') continue;
+      if (!_alertEnabledIds.contains(a.id)) continue;
+      final dt = _parseTodayTimeSlot(a.timeSlot);
+      if (dt == null) continue;
+      final diff = dt.difference(now).inMinutes;
+      if (diff >= 0 && diff <= 30) {
+        hits.add((appt: a, minutesUntil: diff));
+      }
+    }
+    return hits;
+  }
+
+  void _checkUpcoming30MinAlerts() {
+    if (!mounted) return;
+    final hits = _upcomingWithin30Min();
+    for (final h in hits) {
+      if (_notifiedIds.add(h.appt.id)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            backgroundColor: DoctorConstants.statusWarning,
+            content: Row(
+              children: [
+                const Icon(Icons.notifications_active_rounded, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Upcoming in ${h.minutesUntil} min: ${h.appt.patientName} at ${h.appt.timeSlot}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final doctor = widget.doctor;
+    final requests = widget.requests;
+    final appointments = widget.appointments;
+    final totalPatientsCount = widget.totalPatientsCount;
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 960;
     final isWideWorkspace = width >= 1050;
@@ -41,6 +144,7 @@ class DashboardOverviewSection extends StatelessWidget {
     final pendingCount = pendingRequests.length;
     final todayAppointments = appointments.where((a) => a.dateLabel == 'Today').toList();
     final completedToday = todayAppointments.where((a) => a.status.toLowerCase() == 'completed').length;
+    final upcomingAlerts = _upcomingWithin30Min();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? DoctorConstants.bgDark : const Color(0xFFF8FAFC);
     final firstName = doctor.name.trim().isNotEmpty ? doctor.name.trim().split(' ').first : 'Doctor';
@@ -57,6 +161,8 @@ class DashboardOverviewSection extends StatelessWidget {
               // 1. Dark Charcoal Top Header (Matches Customer App HomeDashboardScreen)
               _buildDarkHeroHeader(
                 context,
+                doctor: doctor,
+                unreadCount: widget.unreadCount,
                 isDesktop: isDesktop,
                 firstName: firstName,
                 todayCount: todayAppointments.length,
@@ -88,7 +194,7 @@ class DashboardOverviewSection extends StatelessWidget {
                       ),
 
                       // Top Shortcut Row: Avatar + Greeting + Schedule Shortcut
-                      _buildTopShortcutBar(context, firstName, isDark),
+                      _buildTopShortcutBar(context, doctor, firstName, isDark),
                       const SizedBox(height: 24),
 
                       // Section Heading (matches "Your Trackers")
@@ -102,6 +208,15 @@ class DashboardOverviewSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
 
+                      // Patient Name Schedule Cards + 30-Min Before Alert
+                      _buildPatientScheduleCardsSection(
+                        context,
+                        todayAppointments: todayAppointments,
+                        upcomingAlerts: upcomingAlerts,
+                        isDark: isDark,
+                      ),
+                      const SizedBox(height: 18),
+
                       // Feature Cards matching Customer App's Tracker Cards
                       if (isWideWorkspace)
                         Row(
@@ -112,6 +227,7 @@ class DashboardOverviewSection extends StatelessWidget {
                                 context,
                                 todayAppointments: todayAppointments,
                                 completedToday: completedToday,
+                                totalPatientsCount: totalPatientsCount,
                                 isDark: isDark,
                               ),
                             ),
@@ -130,6 +246,7 @@ class DashboardOverviewSection extends StatelessWidget {
                           context,
                           todayAppointments: todayAppointments,
                           completedToday: completedToday,
+                          totalPatientsCount: totalPatientsCount,
                           isDark: isDark,
                         ),
                         const SizedBox(height: 18),
@@ -142,11 +259,11 @@ class DashboardOverviewSection extends StatelessWidget {
                       const SizedBox(height: 18),
 
                       // Card 3: Consultation Schedule & Timings
-                      _buildScheduleSummaryCard(context, isDark),
+                      _buildScheduleSummaryCard(context, doctor, isDark),
                       const SizedBox(height: 18),
 
                       // Teal Gradient Highlight Card (matches Customer App's Doctor Consultation Card)
-                      _buildClinicalProfileHighlightCard(context),
+                      _buildClinicalProfileHighlightCard(context, doctor),
                       const SizedBox(height: 22),
 
                       // Today's Queue + Clinical Profile Details
@@ -194,8 +311,312 @@ class DashboardOverviewSection extends StatelessWidget {
     );
   }
 
+  Widget _buildPatientScheduleCardsSection(
+    BuildContext context, {
+    required List<AppointmentItem> todayAppointments,
+    required List<({AppointmentItem appt, int minutesUntil})> upcomingAlerts,
+    required bool isDark,
+  }) {
+    return _buildFeatureCardShell(
+      context,
+      isDark: isDark,
+      icon: Icons.notifications_active_rounded,
+      accentColor: upcomingAlerts.isNotEmpty ? DoctorConstants.statusWarning : DoctorConstants.primaryTeal,
+      title: 'Patient Schedule & 30-Min Alerts',
+      actionLabel: 'All Visits',
+      onAction: () => widget.onNavigateTab(4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (upcomingAlerts.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: DoctorConstants.statusWarning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: DoctorConstants.statusWarning.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.alarm_on_rounded, color: DoctorConstants.statusWarning, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '30-Min Alert: ${upcomingAlerts.first.appt.patientName} scheduled at ${upcomingAlerts.first.appt.timeSlot} (in ${upcomingAlerts.first.minutesUntil} min)',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: DoctorConstants.primaryTeal.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_outlined, color: DoctorConstants.primaryTeal, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Automatic 30-min prior alerts armed for ${_alertEnabledIds.length} scheduled patient(s)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? const Color(0xFFCBD5E1) : DoctorConstants.primaryTealDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (todayAppointments.isEmpty)
+            const Text('No patient consultations scheduled for today.')
+          else ...[
+            Builder(
+              builder: (context) {
+                final total = todayAppointments.length;
+                final safeIdx = _currentPatientIndex.clamp(0, total - 1);
+                final a = todayAppointments[safeIdx];
+                final isScheduled = a.status.toLowerCase() == 'scheduled';
+                final alertOn = _alertEnabledIds.contains(a.id);
+                final notifyAt = _minus30Label(a.timeSlot);
+
+                return Column(
+                  children: [
+                    // One-by-one header counter + Prev/Next controls
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Patient ${safeIdx + 1} of $total',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Previous patient',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.chevron_left_rounded),
+                              onPressed: safeIdx > 0
+                                  ? () => setState(() => _currentPatientIndex = safeIdx - 1)
+                                  : null,
+                            ),
+                            IconButton(
+                              tooltip: 'Next patient',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.chevron_right_rounded),
+                              onPressed: safeIdx < total - 1
+                                  ? () => setState(() => _currentPatientIndex = safeIdx + 1)
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0.06, 0),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: Container(
+                        key: ValueKey<String>(a.id),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: (isScheduled && alertOn)
+                                ? DoctorConstants.primaryTeal.withValues(alpha: 0.35)
+                                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                DoctorAvatarWidget(name: a.patientName, profilePhoto: '', radius: 22),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        a.patientName,
+                                        style: TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${a.age} yrs • ${a.visitType} • ${a.id}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (isScheduled)
+                                  IconButton(
+                                    tooltip: alertOn ? 'Mute 30-min alert' : 'Enable 30-min alert',
+                                    icon: Icon(
+                                      alertOn
+                                          ? Icons.notifications_active_rounded
+                                          : Icons.notifications_off_outlined,
+                                      color: alertOn ? DoctorConstants.statusWarning : Colors.grey,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        if (alertOn) {
+                                          _alertEnabledIds.remove(a.id);
+                                        } else {
+                                          _alertEnabledIds.add(a.id);
+                                        }
+                                      });
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            alertOn
+                                                ? '30-min alert muted for ${a.patientName}'
+                                                : '30-min alert set for ${a.patientName} at $notifyAt',
+                                          ),
+                                          backgroundColor: DoctorConstants.primaryTeal,
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    },
+                                  )
+                                else
+                                  DoctorStatusChip(
+                                    label: a.status,
+                                    color: a.status == 'Completed'
+                                        ? DoctorConstants.statusNormal
+                                        : DoctorConstants.statusDanger,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: isDark ? DoctorConstants.surfaceDark : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.access_time_rounded, size: 15, color: DoctorConstants.primaryTeal),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Scheduled: ${a.timeSlot}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: DoctorConstants.primaryTeal,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Reason: ${a.chiefComplaint}',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                  if (isScheduled) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      alertOn
+                                          ? '30-min alert: Notify at $notifyAt'
+                                          : '30-min alert muted',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: alertOn
+                                            ? DoctorConstants.statusWarning
+                                            : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (total > 1) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(total, (i) {
+                          final active = i == safeIdx;
+                          return GestureDetector(
+                            onTap: () => setState(() => _currentPatientIndex = i),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              width: active ? 20 : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? DoctorConstants.primaryTeal
+                                    : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildDarkHeroHeader(
     BuildContext context, {
+    required DoctorModel doctor,
+    required int unreadCount,
     required bool isDesktop,
     required String firstName,
     required int todayCount,
@@ -368,7 +789,7 @@ class DashboardOverviewSection extends StatelessWidget {
     );
   }
 
-  Widget _buildTopShortcutBar(BuildContext context, String firstName, bool isDark) {
+  Widget _buildTopShortcutBar(BuildContext context, DoctorModel doctor, String firstName, bool isDark) {
     return Row(
       children: [
         GestureDetector(
@@ -515,6 +936,7 @@ class DashboardOverviewSection extends StatelessWidget {
     BuildContext context, {
     required List<AppointmentItem> todayAppointments,
     required int completedToday,
+    required int totalPatientsCount,
     required bool isDark,
   }) {
     final total = todayAppointments.length;
@@ -637,7 +1059,7 @@ class DashboardOverviewSection extends StatelessWidget {
     );
   }
 
-  Widget _buildScheduleSummaryCard(BuildContext context, bool isDark) {
+  Widget _buildScheduleSummaryCard(BuildContext context, DoctorModel doctor, bool isDark) {
     return _buildFeatureCardShell(
       context,
       isDark: isDark,
@@ -683,7 +1105,7 @@ class DashboardOverviewSection extends StatelessWidget {
     );
   }
 
-  Widget _buildClinicalProfileHighlightCard(BuildContext context) {
+  Widget _buildClinicalProfileHighlightCard(BuildContext context, DoctorModel doctor) {
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () => onNavigateTab(1),
@@ -837,6 +1259,7 @@ class DashboardOverviewSection extends StatelessWidget {
   }
 
   Widget _buildClinicalProfileCard(BuildContext context) {
+    final doctor = widget.doctor;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
