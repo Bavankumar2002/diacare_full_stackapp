@@ -5,7 +5,7 @@ require __DIR__ . '/../components/layout_start.php';
 ?>
 
 <div class="grid-2">
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Administrator Profile</h3></div>
         <form id="adminProfileForm">
             <div class="form-group">
@@ -24,7 +24,7 @@ require __DIR__ . '/../components/layout_start.php';
         </form>
     </div>
 
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Change Password</h3></div>
         <form id="adminPasswordForm">
             <div class="form-group">

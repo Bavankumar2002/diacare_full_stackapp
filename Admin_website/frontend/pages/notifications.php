@@ -5,7 +5,7 @@ require __DIR__ . '/../components/layout_start.php';
 ?>
 
 <div class="grid-2">
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Send Customer Notification</h3></div>
         <form id="sendNotifForm">
             <div class="form-group">
@@ -35,7 +35,7 @@ require __DIR__ . '/../components/layout_start.php';
         </form>
     </div>
 
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Recent Notifications</h3></div>
         <div class="table-wrap">
             <table>

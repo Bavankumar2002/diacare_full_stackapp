@@ -4,7 +4,7 @@ $activePage = 'doctors';
 require __DIR__ . '/../components/layout_start.php';
 ?>
 
-<div class="card">
+<div class="card anim-fade-up">
     <div class="card-header">
         <h3 class="card-title">Registered Doctors &amp; Approvals</h3>
     </div>

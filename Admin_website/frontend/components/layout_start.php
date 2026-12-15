@@ -31,11 +31,16 @@ $frontBase = ADMIN_BASE_PATH . '/frontend';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= admin_escape($csrfToken) ?>">
     <title><?= admin_escape($pageTitle) ?> — <?= admin_escape(ADMIN_APP_NAME) ?></title>
+    <script>
+        try { if (localStorage.getItem('diacare_admin_dark') === '1') document.documentElement.classList.add('dark'); } catch (_) {}
+        window.ADMIN_BASE_PATH = <?= json_encode(ADMIN_BASE_PATH) ?>;
+    </script>
     <link rel="stylesheet" href="<?= admin_escape($frontBase) ?>/assets/css/admin.css">
-    <script>window.ADMIN_BASE_PATH = <?= json_encode(ADMIN_BASE_PATH) ?>;</script>
 </head>
 <body>
 <div class="app-shell">
+    <div id="sidebarOverlay" class="sidebar-overlay" onclick="AdminUI.toggleSidebar()"></div>
+
     <aside id="adminSidebar" class="sidebar">
         <div class="sidebar-header">
             <div class="sidebar-logo">DC</div>
@@ -79,7 +84,8 @@ $frontBase = ADMIN_BASE_PATH . '/frontend';
                 <div class="topbar-title"><?= admin_escape($pageTitle) ?></div>
             </div>
             <div class="topbar-right">
-                <span class="badge badge-teal">diacare_db Connected</span>
+                <span class="live-pill"><span class="live-dot"></span>diacare_db Connected</span>
+                <button type="button" id="themeToggleBtn" class="icon-btn" title="Toggle Dark/Light Theme" onclick="AdminUI.toggleTheme()">🌙</button>
                 <div class="admin-pill">
                     <div class="admin-avatar">
                         <?= admin_escape(strtoupper(substr($currentAdmin['full_name'], 0, 1))) ?>
@@ -88,4 +94,10 @@ $frontBase = ADMIN_BASE_PATH . '/frontend';
                 </div>
             </div>
         </header>
+        <script>
+            (function () {
+                var btn = document.getElementById('themeToggleBtn');
+                if (btn && document.documentElement.classList.contains('dark')) btn.textContent = '☀️';
+            })();
+        </script>
         <main class="content-wrap">

@@ -4,7 +4,7 @@ $activePage = 'appointments';
 require __DIR__ . '/../components/layout_start.php';
 ?>
 
-<div class="card">
+<div class="card anim-fade-up">
     <div class="card-header">
         <h3 class="card-title">Consultations &amp; Appointments</h3>
         <button class="btn btn-primary" onclick="openCreateAppointment()">+ Schedule Appointment</button>

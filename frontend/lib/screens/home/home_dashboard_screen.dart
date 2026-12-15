@@ -3,9 +3,11 @@
 // =============================================================================
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../models/food_item_model.dart';
 import '../../providers/auth_provider.dart';
@@ -37,27 +39,38 @@ class HomeDashboardScreen extends StatefulWidget {
 
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   static bool _hasShownAdThisLaunch = false;
+  bool _isPremium = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadSubscriptionPlan();
       _loadDashboardData();
       _showLaunchAdIfNeeded();
     });
   }
 
+  Future<void> _loadSubscriptionPlan() async {
+    final prefs = await SharedPreferences.getInstance();
+    final plan = prefs.getString('user_subscription_plan') ?? 'free';
+    if (mounted) {
+      setState(() => _isPremium = plan == 'premium');
+    }
+  }
+
   void _showLaunchAdIfNeeded() {
-    if (!_hasShownAdThisLaunch) {
+    if (!_hasShownAdThisLaunch && !_isPremium) {
       _hasShownAdThisLaunch = true;
-      Future.delayed(const Duration(milliseconds: 650), () {
+      Future.delayed(const Duration(milliseconds: 650), () async {
         if (mounted) {
-          Navigator.of(context).push(
+          await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const PremiumOfferScreen(isAdMode: true),
               fullscreenDialog: true,
             ),
           );
+          _loadSubscriptionPlan();
         }
       });
     }
@@ -1423,6 +1436,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
         const SizedBox(height: 14),
+        if (!_isPremium) ...[
+          _buildMealPremiumBannerCard(context),
+          const SizedBox(height: 14),
+        ],
         if (loading)
           _buildSuggestionsShimmer()
         else if (morning == null && afternoon == null && dinner == null)
@@ -1430,24 +1447,162 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         else
           SizedBox(
             height: 228,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: slots.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 12),
-              itemBuilder: (context, i) {
-                final slot = slots[i];
-                return _buildSuggestionCard(
-                  context: context,
-                  label: slot.label,
-                  emoji: slot.emoji,
-                  food: slot.food,
-                  bgColor: slot.color,
-                  accent: slot.accent,
-                );
-              },
+            child: Stack(
+              children: [
+                AbsorbPointer(
+                  absorbing: !_isPremium,
+                  child: ImageFiltered(
+                    imageFilter: _isPremium
+                        ? ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0)
+                        : ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: slots.length,
+                      separatorBuilder: (context, index) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) {
+                        final slot = slots[i];
+                        return _buildSuggestionCard(
+                          context: context,
+                          label: slot.label,
+                          emoji: slot.emoji,
+                          food: slot.food,
+                          bgColor: slot.color,
+                          accent: slot.accent,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                if (!_isPremium)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () => _showExclusiveDealSheet(context),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF161920).withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.2),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.lock_rounded, color: Color(0xFFFDE047), size: 17),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Tap to Unlock Meal Suggestions',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildMealPremiumBannerCard(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => _showExclusiveDealSheet(context),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF262C36),
+              Color(0xFF161920),
+              Color(0xFF0F1115),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFDE047).withValues(alpha: 0.45)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDE047).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.workspace_premium_rounded,
+                color: Color(0xFFFDE047),
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DiaCare Plus Meal Plans',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Unlock personalized diabetic meal combos & macro targets',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.8),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDE047),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Text(
+                'Unlock',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1822,13 +1977,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   // ===========================================================================
   // 8. Exclusive Deal / Premium Offer Navigation
   // ===========================================================================
-  void _showExclusiveDealSheet(BuildContext context) {
-    Navigator.of(context).push(
+  Future<void> _showExclusiveDealSheet(BuildContext context) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const PremiumOfferScreen(isAdMode: true),
         fullscreenDialog: true,
       ),
     );
+    _loadSubscriptionPlan();
   }
 
   // ===========================================================================

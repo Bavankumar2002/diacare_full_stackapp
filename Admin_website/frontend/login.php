@@ -6,7 +6,6 @@ if (admin_current_user()) {
     exit;
 }
 
-// Ensure database & default admin exist on first visit
 AdminDatabase::getConnection();
 $csrfToken = admin_csrf_token();
 ?>
@@ -19,6 +18,9 @@ $csrfToken = admin_csrf_token();
     <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body class="login-body">
+    <div class="login-orb one"></div>
+    <div class="login-orb two"></div>
+
     <div class="login-wrapper">
         <div class="login-brand-panel">
             <div class="brand-badge">
@@ -53,7 +55,10 @@ $csrfToken = admin_csrf_token();
 
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <div class="pw-wrap">
+                        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                        <button type="button" class="pw-toggle" id="togglePwBtn">Show</button>
+                    </div>
                 </div>
 
                 <button type="submit" id="loginBtn" class="btn btn-primary btn-block">
@@ -70,6 +75,14 @@ $csrfToken = admin_csrf_token();
 
     <script>
         const BASE_PATH = <?= json_encode(ADMIN_BASE_PATH) ?>;
+        const pwInput = document.getElementById('password');
+        const togglePwBtn = document.getElementById('togglePwBtn');
+        togglePwBtn.addEventListener('click', () => {
+            const isHidden = pwInput.type === 'password';
+            pwInput.type = isHidden ? 'text' : 'password';
+            togglePwBtn.textContent = isHidden ? 'Hide' : 'Show';
+        });
+
         document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = document.getElementById('loginBtn');

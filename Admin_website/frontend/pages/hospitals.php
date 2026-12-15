@@ -5,7 +5,7 @@ require __DIR__ . '/../components/layout_start.php';
 ?>
 
 <div class="grid-2">
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Registered Hospitals &amp; Clinics</h3></div>
         <div class="table-wrap">
             <table>
@@ -15,7 +15,7 @@ require __DIR__ . '/../components/layout_start.php';
         </div>
     </div>
 
-    <div class="card">
+    <div class="card anim-fade-up anim-delay-1">
         <div class="card-header"><h3 class="card-title">Medical Specializations</h3></div>
         <div class="table-wrap">
             <table>
