@@ -546,30 +546,39 @@ class _DashboardOverviewSectionState extends State<DashboardOverviewSection> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.access_time_rounded, size: 14, color: DoctorConstants.primaryTeal),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            'Scheduled: ${a.timeSlot}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: DoctorConstants.primaryTeal,
+                                      Expanded(
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 1.5),
+                                              child: Icon(Icons.access_time_rounded, size: 14, color: DoctorConstants.primaryTeal),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 5),
+                                            Expanded(
+                                              child: Text(
+                                                'Scheduled: ${a.timeSlot}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: DoctorConstants.primaryTeal,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      if (!isScheduled)
+                                      if (!isScheduled) ...[
+                                        const SizedBox(width: 8),
                                         DoctorStatusChip(
                                           label: a.status,
                                           color: a.status == 'Completed'
                                               ? DoctorConstants.statusNormal
                                               : DoctorConstants.statusDanger,
                                         ),
+                                      ],
                                     ],
                                   ),
                                   const SizedBox(height: 5),
