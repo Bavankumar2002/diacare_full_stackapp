@@ -68,6 +68,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       'title': 'Pre-diabetes',
       'desc': 'Borderline elevated sugar',
     },
+    {
+      'title': 'Normal',
+      'desc': 'No diabetes, healthy glucose',
+    },
   ];
 
   final List<String> _commonMedications = [

@@ -54,7 +54,7 @@ if (!in_array($gender, $allowedGenders)) {
     $gender = 'Male';
 }
 
-$allowedTypes = ['Type 1', 'Type 2', 'Gestational', 'Pre-diabetes'];
+$allowedTypes = ['Type 1', 'Type 2', 'Gestational', 'Pre-diabetes', 'Normal'];
 if (!in_array($diabetesType, $allowedTypes)) {
     $diabetesType = 'Type 2';
 }
@@ -128,7 +128,21 @@ try {
         ':profile_photo'           => $photo
     ];
 
-    $stmt->execute($params);
+    try {
+        $stmt->execute($params);
+    } catch (PDOException $pdoEx) {
+        // Ensure existing databases accept the 'Normal' enum value seamlessly
+        if ($diabetesType === 'Normal' && (
+            strpos($pdoEx->getMessage(), '1265') !== false ||
+            stripos($pdoEx->getMessage(), 'Data truncated') !== false ||
+            stripos($pdoEx->getMessage(), 'diabetes_type') !== false
+        )) {
+            $pdo->exec("ALTER TABLE profiles MODIFY COLUMN diabetes_type ENUM('Type 1', 'Type 2', 'Gestational', 'Pre-diabetes', 'Normal') NOT NULL DEFAULT 'Type 2'");
+            $stmt->execute($params);
+        } else {
+            throw $pdoEx;
+        }
+    }
 
     // Return updated profile
     $getStmt = $pdo->prepare("SELECT * FROM profiles WHERE user_id = :user_id LIMIT 1");

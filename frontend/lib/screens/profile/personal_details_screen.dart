@@ -86,6 +86,10 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
       'title': 'Pre-diabetes',
       'desc': 'Borderline elevated blood glucose, reversible with habits'
     },
+    {
+      'title': 'Normal',
+      'desc': 'No diabetes, healthy blood glucose levels for routine wellness'
+    },
   ];
 
   final List<String> _commonMedications = [
@@ -603,17 +607,21 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
                   Expanded(
                     flex: 2,
                     child: CustomButton(
-                      text: _currentPage == (_totalPages - 1)
-                          ? 'Save Profile'
+                      text: (_currentPage == (_totalPages - 1) ||
+                              (_currentPage == 5 && _diabetesType == 'Normal'))
+                          ? 'Save & Go to Dashboard'
                           : 'Continue',
-                      icon: _currentPage == (_totalPages - 1)
+                      icon: (_currentPage == (_totalPages - 1) ||
+                              (_currentPage == 5 && _diabetesType == 'Normal'))
                           ? Icons.check_circle_rounded
                           : Icons.arrow_forward_rounded,
                       isLoading: profileProv.isLoading,
                       onPressed: () {
                         FocusScope.of(context).unfocus();
                         if (_validateCurrentPage()) {
-                          if (_currentPage < (_totalPages - 1)) {
+                          if (_currentPage == 5 && _diabetesType == 'Normal') {
+                            _handleSave();
+                          } else if (_currentPage < (_totalPages - 1)) {
                             setState(() => _currentPage++);
                           } else {
                             _handleSave();
@@ -921,7 +929,14 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
-                      onTap: () => setState(() => _diabetesType = opt['title']!),
+                      onTap: () {
+                        if (context.read<ProfileProvider>().isLoading) return;
+                        setState(() => _diabetesType = opt['title']!);
+                        if (opt['title'] == 'Normal' && widget.isInitialSetup) {
+                          FocusScope.of(context).unfocus();
+                          _handleSave();
+                        }
+                      },
                       borderRadius: BorderRadius.circular(16),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),

@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS `profiles` (
     `height_cm` DECIMAL(5,2) NOT NULL,
     `weight_kg` DECIMAL(5,2) NOT NULL,
     `bmi` DECIMAL(4,1) NOT NULL,
-    `diabetes_type` ENUM('Type 1', 'Type 2', 'Gestational', 'Pre-diabetes') NOT NULL DEFAULT 'Type 2',
+    `diabetes_type` ENUM('Type 1', 'Type 2', 'Gestational', 'Pre-diabetes', 'Normal') NOT NULL DEFAULT 'Type 2',
     `year_diagnosed` INT NULL,
     `current_medicines` TEXT NULL,
     `allergies` TEXT NULL,

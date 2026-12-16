@@ -66,11 +66,13 @@ async function loadAppointments(page = 1) {
                 <td>${AdminUI.esc(a.appointment_date)}<br><small>${AdminUI.esc(a.appointment_time)} (${AdminUI.esc(a.slot_type)})</small></td>
                 <td>₹${Number(a.consultation_fee || 0).toFixed(0)}<br>${AdminUI.statusBadge(a.payment_status)}</td>
                 <td>${AdminUI.statusBadge(a.status)}</td>
-                <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                    ${a.status === 'pending' ? `<button class="btn btn-sm btn-primary" onclick="updateApptStatus(${a.id}, 'confirmed')">Confirm</button>` : ''}
-                    ${['pending','confirmed'].includes(a.status) ? `<button class="btn btn-sm btn-success" onclick="updateApptStatus(${a.id}, 'completed', 'paid')">Complete</button>` : ''}
-                    ${a.status !== 'cancelled' && a.status !== 'completed' ? `<button class="btn btn-sm btn-warning" onclick="updateApptStatus(${a.id}, 'cancelled')">Cancel</button>` : ''}
-                    <button class="btn btn-sm btn-danger" onclick="deleteAppt(${a.id})">Delete</button>
+                <td>
+                    <div class="table-actions">
+                        ${a.status === 'pending' ? `<button class="btn btn-sm btn-primary" onclick="updateApptStatus(${a.id}, 'confirmed')">Confirm</button>` : ''}
+                        ${['pending','confirmed'].includes(a.status) ? `<button class="btn btn-sm btn-success" onclick="updateApptStatus(${a.id}, 'completed', 'paid')">Complete</button>` : ''}
+                        ${a.status !== 'cancelled' && a.status !== 'completed' ? `<button class="btn btn-sm btn-warning" onclick="updateApptStatus(${a.id}, 'cancelled')">Cancel</button>` : ''}
+                        <button class="btn btn-sm btn-danger" onclick="deleteAppt(${a.id})">Delete</button>
+                    </div>
                 </td>
             </tr>
         `).join('') : '<tr><td colspan="6">No appointments found.</td></tr>';

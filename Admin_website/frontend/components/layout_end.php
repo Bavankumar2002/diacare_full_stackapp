@@ -17,6 +17,6 @@
 <!-- Toast Container -->
 <div id="toastContainer" class="toast-container"></div>
 
-<script src="<?= admin_escape(ADMIN_BASE_PATH) ?>/frontend/assets/js/admin.js"></script>
+<script src="<?= admin_escape(ADMIN_BASE_PATH) ?>/frontend/assets/js/admin.js?v=<?= @filemtime(__DIR__ . '/../assets/js/admin.js') ?: time() ?>"></script>
 </body>
 </html>

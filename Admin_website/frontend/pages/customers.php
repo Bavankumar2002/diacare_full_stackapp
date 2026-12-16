@@ -55,11 +55,13 @@ async function loadCustomers(page = 1) {
                     <td>${AdminUI.esc(c.diabetes_type || 'Not set')}${c.age ? ` • ${c.age} yrs` : ''}${c.bmi ? ` • BMI ${c.bmi}` : ''}</td>
                     <td>${c.sugar_count} glucose • ${c.appointment_count} visits</td>
                     <td>${AdminUI.statusBadge(active ? 'Active' : 'Inactive')}</td>
-                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button class="btn btn-sm btn-secondary" onclick="viewCustomer(${c.id})">View</button>
-                        <button class="btn btn-sm btn-primary" onclick="editCustomer(${c.id})">Edit</button>
-                        <button class="btn btn-sm ${active ? 'btn-warning' : 'btn-success'}" onclick="toggleCustomer(${c.id}, ${!active})">${active ? 'Deactivate' : 'Activate'}</button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${c.id}, '${AdminUI.esc(c.name)}')">Delete</button>
+                    <td>
+                        <div class="table-actions">
+                            <button class="btn btn-sm btn-secondary" onclick="viewCustomer(${c.id})">View</button>
+                            <button class="btn btn-sm btn-primary" onclick="editCustomer(${c.id})">Edit</button>
+                            <button class="btn btn-sm ${active ? 'btn-warning' : 'btn-success'}" onclick="toggleCustomer(${c.id}, ${!active})">${active ? 'Deactivate' : 'Activate'}</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${c.id}, '${AdminUI.esc(c.name)}')">Delete</button>
+                        </div>
                     </td>
                 </tr>`;
         }).join('') : '<tr><td colspan="6">No customers match your filter.</td></tr>';

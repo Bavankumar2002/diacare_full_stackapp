@@ -67,12 +67,14 @@ async function loadDoctors(page = 1) {
                     <td><small>Morning: ${AdminUI.esc(morning)}<br>Evening: ${AdminUI.esc(evening)}<br>Days: ${AdminUI.esc(d.available_days || '—')}</small></td>
                     <td>${AdminUI.statusBadge(d.approval_status)}</td>
                     <td>${AdminUI.statusBadge(active ? 'Active' : 'Inactive')}</td>
-                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button class="btn btn-sm btn-secondary" onclick="viewDoctor(${d.id})">View</button>
-                        <button class="btn btn-sm btn-primary" onclick="editDoctor(${d.id})">Edit</button>
-                        ${d.approval_status !== 'approved' ? `<button class="btn btn-sm btn-success" onclick="setDocApproval(${d.id}, 'approve')">Approve</button>` : ''}
-                        ${d.approval_status !== 'rejected' ? `<button class="btn btn-sm btn-danger" onclick="setDocApproval(${d.id}, 'reject')">Reject</button>` : ''}
-                        <button class="btn btn-sm ${active ? 'btn-warning' : 'btn-success'}" onclick="toggleDoctor(${d.id}, ${!active})">${active ? 'Deactivate' : 'Activate'}</button>
+                    <td>
+                        <div class="table-actions">
+                            <button class="btn btn-sm btn-secondary" onclick="viewDoctor(${d.id})">View</button>
+                            <button class="btn btn-sm btn-primary" onclick="editDoctor(${d.id})">Edit</button>
+                            ${d.approval_status !== 'approved' ? `<button class="btn btn-sm btn-success" onclick="setDocApproval(${d.id}, 'approve')">Approve</button>` : ''}
+                            ${d.approval_status !== 'rejected' ? `<button class="btn btn-sm btn-danger" onclick="setDocApproval(${d.id}, 'reject')">Reject</button>` : ''}
+                            <button class="btn btn-sm ${active ? 'btn-warning' : 'btn-success'}" onclick="toggleDoctor(${d.id}, ${!active})">${active ? 'Deactivate' : 'Activate'}</button>
+                        </div>
                     </td>
                 </tr>`;
         }).join('') : '<tr><td colspan="6">No doctors found.</td></tr>';
