@@ -2,6 +2,7 @@
 // DiaCare - Calorie Tracker & Weekly Nutrition Analytics Screen
 // =============================================================================
 
+import 'dart:ui' as ui;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,8 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../models/meal_model.dart';
 import '../../providers/calorie_provider.dart';
+import '../../providers/theme_provider.dart';
+import '../subscription/premium_offer_screen.dart';
 import 'add_meal_screen.dart';
 
 class CalorieTrackerScreen extends StatefulWidget {
@@ -71,9 +74,105 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
     }
   }
 
+  Future<void> _openPremiumOffer() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const PremiumOfferScreen(isAdMode: true),
+        fullscreenDialog: true,
+      ),
+    );
+    if (mounted) {
+      await context.read<ThemeProvider>().refreshSubscriptionPlan();
+    }
+  }
+
+  Widget _buildPremiumLockCard() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: _openPremiumOffer,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF262C36),
+              Color(0xFF161920),
+              Color(0xFF0F1115),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFDE047).withValues(alpha: 0.45)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDE047).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.workspace_premium_rounded,
+                color: Color(0xFFFDE047),
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DiaCare Plus Calorie & Carb Tracker',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14.2,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Unlock meal logging, 7-day calorie trends & carb insights',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.8),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDE047),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Text(
+                'Unlock',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final calProv = context.watch<CalorieProvider>();
+    final isPremium = context.watch<ThemeProvider>().isPremium;
     final summary = calProv.summary;
 
     final totalCals = summary?.totalCalories ?? 0;
@@ -96,21 +195,29 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF10B981),
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.restaurant_rounded),
-        label: const Text('Add Meal', style: TextStyle(fontWeight: FontWeight.bold)),
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AddMealScreen(initialDate: _currentDate),
+      floatingActionButton: isPremium
+          ? FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.restaurant_rounded),
+              label: const Text('Add Meal', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AddMealScreen(initialDate: _currentDate),
+                  ),
+                );
+                calProv.fetchDailySummary(_currentDate);
+              },
+            )
+          : FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF161920),
+              foregroundColor: const Color(0xFFFDE047),
+              icon: const Icon(Icons.workspace_premium_rounded),
+              label: const Text('Unlock Premium', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: _openPremiumOffer,
             ),
-          );
-          calProv.fetchDailySummary(_currentDate);
-        },
-      ),
       body: RefreshIndicator(
         onRefresh: () => calProv.fetchDailySummary(_currentDate),
         child: SingleChildScrollView(
@@ -119,21 +226,89 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Date Selector Navigator
-              _buildDateNavigator(isToday),
-              const SizedBox(height: 16),
+              if (!isPremium) ...[
+                _buildPremiumLockCard(),
+                const SizedBox(height: 16),
+              ],
+              Stack(
+                children: [
+                  AbsorbPointer(
+                    absorbing: !isPremium,
+                    child: ImageFiltered(
+                      imageFilter: isPremium
+                          ? ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0)
+                          : ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 1. Date Selector Navigator
+                          _buildDateNavigator(isToday),
+                          const SizedBox(height: 16),
 
-              // 2. Daily Goal Progress Ring Card
-              _buildProgressRingCard(totalCals, goal, remaining, carbs, percent),
-              const SizedBox(height: 16),
+                          // 2. Daily Goal Progress Ring Card
+                          _buildProgressRingCard(totalCals, goal, remaining, carbs, percent),
+                          const SizedBox(height: 16),
 
-              // 3. Weekly Trend Chart (fl_chart)
-              _buildWeeklyChartCard(summary?.weeklyChart ?? []),
-              const SizedBox(height: 20),
+                          // 3. Weekly Trend Chart (fl_chart)
+                          _buildWeeklyChartCard(summary?.weeklyChart ?? []),
+                          const SizedBox(height: 20),
 
-              // 4. Meal Breakdown List (Breakfast, Lunch, Dinner, Snack)
-              _buildMealsSection(meals, calProv),
-              const SizedBox(height: 80), // Fab spacing
+                          // 4. Meal Breakdown List (Breakfast, Lunch, Dinner, Snack)
+                          _buildMealsSection(meals, calProv),
+                          const SizedBox(height: 80), // Fab spacing
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!isPremium)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onTap: _openPremiumOffer,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 120),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF161920).withValues(alpha: 0.92),
+                                  borderRadius: BorderRadius.circular(24),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.22),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.lock_rounded, color: Color(0xFFFDE047), size: 18),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Tap to Unlock Calorie & Carb Tracker',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.8,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),

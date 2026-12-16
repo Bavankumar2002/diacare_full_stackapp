@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../models/food_item_model.dart';
 import '../../providers/auth_provider.dart';
@@ -52,10 +51,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Future<void> _loadSubscriptionPlan() async {
-    final prefs = await SharedPreferences.getInstance();
-    final plan = prefs.getString('user_subscription_plan') ?? 'free';
+    await context.read<ThemeProvider>().refreshSubscriptionPlan();
     if (mounted) {
-      setState(() => _isPremium = plan == 'premium');
+      setState(() => _isPremium = context.read<ThemeProvider>().isPremium);
     }
   }
 
@@ -93,6 +91,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final calProv = context.watch<CalorieProvider>();
     final remProv = context.watch<ReminderProvider>();
     final themeProv = context.watch<ThemeProvider>();
+    final isPremium = themeProv.isPremium;
     final notifProv = context.watch<NotificationProvider>();
 
     final patientName = profile?.fullName.isNotEmpty == true
@@ -174,7 +173,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const SizedBox(height: 28),
 
                         // Personalized Meal Suggestions
-                        _buildMealSuggestionsSection(context, calProv),
+                        _buildMealSuggestionsSection(context, calProv, isPremium),
                         const SizedBox(height: 28),
 
                         // Daily Diabetes Health Tip
@@ -1392,7 +1391,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   // ===========================================================================
   // 6. Personalized Meal Suggestions Section
   // ===========================================================================
-  Widget _buildMealSuggestionsSection(BuildContext context, CalorieProvider calProv) {
+  Widget _buildMealSuggestionsSection(BuildContext context, CalorieProvider calProv, bool isPremium) {
     final loading = calProv.suggestionsLoading;
     final morning = calProv.morningSuggestion;
     final afternoon = calProv.afternoonSuggestion;
@@ -1436,7 +1435,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
         const SizedBox(height: 14),
-        if (!_isPremium) ...[
+        if (!isPremium) ...[
           _buildMealPremiumBannerCard(context),
           const SizedBox(height: 14),
         ],
@@ -1450,9 +1449,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: Stack(
               children: [
                 AbsorbPointer(
-                  absorbing: !_isPremium,
+                  absorbing: !isPremium,
                   child: ImageFiltered(
-                    imageFilter: _isPremium
+                    imageFilter: isPremium
                         ? ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0)
                         : ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
                     child: ListView.separated(
@@ -1473,7 +1472,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ),
                 ),
-                if (!_isPremium)
+                if (!isPremium)
                   Positioned.fill(
                     child: GestureDetector(
                       onTap: () => _showExclusiveDealSheet(context),

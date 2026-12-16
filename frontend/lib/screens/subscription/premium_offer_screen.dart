@@ -5,8 +5,9 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants.dart';
+import '../../providers/theme_provider.dart';
 import '../auth/otp_verification_screen.dart';
 
 class PremiumOfferScreen extends StatefulWidget {
@@ -64,8 +65,7 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
   String get _secsStr => (_secondsLeft % 60).toString().padLeft(2, '0');
 
   Future<void> _handleProceed() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_subscription_plan', _selectedPlan);
+    await context.read<ThemeProvider>().setSubscriptionPlan(_selectedPlan);
 
     if (!mounted) return;
 
@@ -104,8 +104,7 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
   }
 
   Future<void> _handleDismissOrContinueFree() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_subscription_plan', 'free');
+    await context.read<ThemeProvider>().setSubscriptionPlan('free');
 
     if (!mounted) return;
 

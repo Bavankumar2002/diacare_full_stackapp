@@ -1,28 +1,52 @@
 class PatientRequestItem {
   final String id;
   final String patientName;
+  final String patientPhone;
   final int age;
   final String gender;
   final String symptoms;
   final String requestedSlot;
   final String urgency;
+  final String createdAt;
   String status; // Pending, Accepted, Declined
 
   PatientRequestItem({
     required this.id,
     required this.patientName,
+    this.patientPhone = '',
     required this.age,
     required this.gender,
     required this.symptoms,
     required this.requestedSlot,
     required this.urgency,
+    this.createdAt = '',
     this.status = 'Pending',
   });
+
+  factory PatientRequestItem.fromJson(Map<String, dynamic> json) {
+    return PatientRequestItem(
+      id: json['id']?.toString() ?? '',
+      patientName: (json['patient_name']?.toString().trim().isNotEmpty ?? false)
+          ? json['patient_name'].toString().trim()
+          : 'Patient',
+      patientPhone: json['patient_phone']?.toString() ?? '',
+      age: (json['age'] as num?)?.toInt() ?? 0,
+      gender: (json['gender']?.toString().trim().isNotEmpty ?? false)
+          ? json['gender'].toString().trim()
+          : 'Not specified',
+      symptoms: json['symptoms']?.toString() ?? '',
+      requestedSlot: json['requested_slot']?.toString() ?? '',
+      urgency: json['urgency']?.toString() ?? 'Normal',
+      createdAt: json['created_at']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'Pending',
+    );
+  }
 }
 
 class AppointmentItem {
   final String id;
   final String patientName;
+  final String patientPhone;
   final int age;
   final String timeSlot;
   final String dateLabel;
@@ -33,6 +57,7 @@ class AppointmentItem {
   AppointmentItem({
     required this.id,
     required this.patientName,
+    this.patientPhone = '',
     required this.age,
     required this.timeSlot,
     required this.dateLabel,
@@ -40,6 +65,22 @@ class AppointmentItem {
     required this.chiefComplaint,
     this.status = 'Scheduled',
   });
+
+  factory AppointmentItem.fromJson(Map<String, dynamic> json) {
+    return AppointmentItem(
+      id: json['id']?.toString() ?? '',
+      patientName: (json['patient_name']?.toString().trim().isNotEmpty ?? false)
+          ? json['patient_name'].toString().trim()
+          : 'Patient',
+      patientPhone: json['patient_phone']?.toString() ?? '',
+      age: (json['age'] as num?)?.toInt() ?? 0,
+      timeSlot: json['time_slot']?.toString() ?? '',
+      dateLabel: json['date_label']?.toString() ?? 'Scheduled',
+      visitType: json['visit_type']?.toString() ?? 'In-Person',
+      chiefComplaint: json['chief_complaint']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'Scheduled',
+    );
+  }
 }
 
 class PatientHistoryItem {

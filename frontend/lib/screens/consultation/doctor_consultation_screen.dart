@@ -88,7 +88,10 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
 
   void _openBookingSheet(DoctorConsultationModel doctor) {
     String selectedSession = 'Morning (${doctor.formattedMorning})';
+    String selectedUrgency = 'Normal';
     final symptomsController = TextEditingController();
+    bool isSubmitting = false;
+    String? sheetError;
 
     showModalBottomSheet(
       context: context,
@@ -99,7 +102,7 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            return Padding(
+            return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 20,
                 20,
@@ -159,41 +162,278 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                         label: Text(session),
                         selected: selectedSession == session,
                         selectedColor: AppConstants.primaryTealLight,
-                        onSelected: (_) => setSheetState(() => selectedSession = session),
+                        onSelected: isSubmitting
+                            ? null
+                            : (_) => setSheetState(() => selectedSession = session),
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Priority',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Normal'),
+                        selected: selectedUrgency == 'Normal',
+                        selectedColor: AppConstants.primaryTealLight,
+                        onSelected: isSubmitting
+                            ? null
+                            : (_) => setSheetState(() => selectedUrgency = 'Normal'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Urgent'),
+                        selected: selectedUrgency == 'High',
+                        selectedColor: AppConstants.statusDanger.withValues(alpha: 0.16),
+                        onSelected: isSubmitting
+                            ? null
+                            : (_) => setSheetState(() => selectedUrgency = 'High'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   TextField(
                     controller: symptomsController,
                     maxLines: 3,
+                    enabled: !isSubmitting,
                     decoration: const InputDecoration(
                       labelText: 'Symptoms / Reason for Consultation',
                       hintText: 'e.g. Fasting sugar 180 mg/dL, routine review...',
                     ),
                   ),
+                  if (sheetError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      sheetError!,
+                      style: const TextStyle(
+                        color: AppConstants.statusDanger,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Consultation request sent to ${doctor.name} ($selectedSession).',
-                            ),
-                            backgroundColor: AppConstants.statusNormal,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.check_circle_outline_rounded),
-                      label: const Text('Confirm Consultation Request'),
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final symptoms = symptomsController.text.trim();
+                              if (symptoms.isEmpty) {
+                                setSheetState(() {
+                                  sheetError = 'Please enter your symptoms or reason for consultation.';
+                                });
+                                return;
+                              }
+
+                              setSheetState(() {
+                                isSubmitting = true;
+                                sheetError = null;
+                              });
+
+                              final res = await _api.post(
+                                '/api/consultation/request.php',
+                                body: {
+                                  'doctor_id': doctor.id,
+                                  'requested_slot': selectedSession,
+                                  'symptoms': symptoms,
+                                  'urgency': selectedUrgency,
+                                },
+                              );
+
+                              if (!ctx.mounted) return;
+
+                              if (res.success) {
+                                Navigator.of(ctx).pop();
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Consultation request sent to ${doctor.name} ($selectedSession).',
+                                      ),
+                                      backgroundColor: AppConstants.statusNormal,
+                                    ),
+                                  );
+                                }
+                              } else {
+                                setSheetState(() {
+                                  isSubmitting = false;
+                                  sheetError = res.message.isNotEmpty
+                                      ? res.message
+                                      : 'Failed to send consultation request.';
+                                });
+                              }
+                            },
+                      icon: isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.check_circle_outline_rounded),
+                      label: Text(
+                        isSubmitting ? 'Sending Request...' : 'Confirm Consultation Request',
+                      ),
                     ),
                   ),
                 ],
               ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _openMyRequestsSheet() async {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollController) {
+            return FutureBuilder<ApiResponse>(
+              future: _api.get('/api/consultation/my-requests.php'),
+              builder: (ctx, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final res = snapshot.data;
+                if (res == null || !res.success || res.data == null) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(res?.message ?? 'Could not load consultation requests.'),
+                    ),
+                  );
+                }
+
+                final list = (res.data['requests'] as List<dynamic>? ?? [])
+                    .cast<Map<String, dynamic>>();
+
+                return Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'My Consultation Requests',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: list.isEmpty
+                          ? const Center(
+                              child: Text('You have not sent any consultation requests yet.'),
+                            )
+                          : ListView.separated(
+                              controller: scrollController,
+                              padding: const EdgeInsets.all(16),
+                              itemCount: list.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              itemBuilder: (_, index) {
+                                final item = list[index];
+                                final status = item['status']?.toString() ?? 'Pending';
+                                final statusColor = status == 'Accepted'
+                                    ? AppConstants.statusNormal
+                                    : status == 'Declined'
+                                        ? AppConstants.statusDanger
+                                        : AppConstants.statusWarning;
+                                return Card(
+                                  margin: EdgeInsets.zero,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                item['doctor_name']?.toString() ?? 'Doctor',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 15,
+                                                ),
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                status,
+                                                style: TextStyle(
+                                                  color: statusColor,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${item['doctor_specialization'] ?? ''} • ${item['doctor_hospital'] ?? ''}',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Slot: ${item['requested_slot'] ?? ''}',
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item['symptoms']?.toString() ?? '',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade700,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );
@@ -207,6 +447,11 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
       appBar: AppBar(
         title: const Text('Doctor Consultation'),
         actions: [
+          IconButton(
+            tooltip: 'My Requests',
+            onPressed: _openMyRequestsSheet,
+            icon: const Icon(Icons.assignment_outlined),
+          ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _fetchDoctors,

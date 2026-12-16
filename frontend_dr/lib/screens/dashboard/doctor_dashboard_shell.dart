@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../models/consultation_models.dart';
 import '../../models/doctor_model.dart';
@@ -20,8 +21,13 @@ class DoctorDashboardShell extends StatefulWidget {
 class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
   int _selectedIndex = 0;
 
-  late List<PatientRequestItem> _requests;
-  late List<AppointmentItem> _appointments;
+  final DoctorApiService _api = DoctorApiService();
+  List<PatientRequestItem> _requests = [];
+  bool _isLoadingRequests = true;
+  String? _requestsError;
+  List<AppointmentItem> _appointments = [];
+  bool _isLoadingAppointments = true;
+  String? _appointmentsError;
   late List<PatientHistoryItem> _history;
   late List<DoctorNotificationItem> _notifications;
 
@@ -40,10 +46,152 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
   @override
   void initState() {
     super.initState();
-    _requests = DoctorSampleData.initialRequests();
-    _appointments = DoctorSampleData.initialAppointments();
     _history = DoctorSampleData.initialHistory();
     _notifications = DoctorSampleData.initialNotifications();
+    _fetchPatientRequests();
+    _fetchAppointments();
+  }
+
+  Future<void> _fetchAppointments() async {
+    setState(() {
+      _isLoadingAppointments = true;
+      _appointmentsError = null;
+    });
+
+    final res = await _api.get('/api/doctor/appointments.php');
+    if (!mounted) return;
+
+    if (res.success && res.data != null) {
+      final rawList = res.data['appointments'] as List<dynamic>? ?? [];
+      setState(() {
+        _appointments = rawList
+            .map((e) => AppointmentItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+        _isLoadingAppointments = false;
+      });
+    } else {
+      setState(() {
+        _appointmentsError = res.message.isNotEmpty
+            ? res.message
+            : 'Failed to load appointments.';
+        _isLoadingAppointments = false;
+      });
+    }
+  }
+
+  Future<void> _updateAppointmentStatus(String id, String status) async {
+    final index = _appointments.indexWhere((a) => a.id == id);
+    if (index == -1) return;
+
+    final previousStatus = _appointments[index].status;
+    setState(() {
+      _appointments[index].status = status;
+    });
+
+    final res = await _api.post(
+      '/api/doctor/update-appointment.php',
+      body: {
+        'appointment_id': int.tryParse(id) ?? id,
+        'status': status,
+      },
+    );
+
+    if (!mounted) return;
+
+    if (!res.success) {
+      setState(() {
+        _appointments[index].status = previousStatus;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.message.isNotEmpty ? res.message : 'Failed to update appointment.'),
+          backgroundColor: DoctorConstants.statusDanger,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Appointment marked as $status.'),
+          backgroundColor: status == 'Completed'
+              ? DoctorConstants.statusNormal
+              : DoctorConstants.statusDanger,
+        ),
+      );
+    }
+  }
+
+  Future<void> _fetchPatientRequests() async {
+    setState(() {
+      _isLoadingRequests = true;
+      _requestsError = null;
+    });
+
+    final res = await _api.get('/api/doctor/requests.php');
+    if (!mounted) return;
+
+    if (res.success && res.data != null) {
+      final rawList = res.data['requests'] as List<dynamic>? ?? [];
+      setState(() {
+        _requests = rawList
+            .map((e) => PatientRequestItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+        _isLoadingRequests = false;
+      });
+    } else {
+      setState(() {
+        _requestsError = res.message.isNotEmpty
+            ? res.message
+            : 'Failed to load patient requests.';
+        _isLoadingRequests = false;
+      });
+    }
+  }
+
+  Future<void> _updatePatientRequestStatus(String id, String status) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index == -1) return;
+
+    final previousStatus = _requests[index].status;
+    setState(() {
+      _requests[index].status = status;
+    });
+
+    final res = await _api.post(
+      '/api/doctor/update-request.php',
+      body: {
+        'request_id': int.tryParse(id) ?? id,
+        'status': status,
+      },
+    );
+
+    if (!mounted) return;
+
+    if (!res.success) {
+      setState(() {
+        _requests[index].status = previousStatus;
+      });
+      if (status == 'Accepted') {
+        _fetchAppointments();
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.message.isNotEmpty ? res.message : 'Failed to update request.'),
+          backgroundColor: DoctorConstants.statusDanger,
+        ),
+      );
+    } else {
+      if (status == 'Accepted') {
+        _fetchAppointments();
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Request marked as $status.'),
+          backgroundColor: status == 'Accepted'
+              ? DoctorConstants.statusNormal
+              : DoctorConstants.statusDanger,
+        ),
+      );
+    }
   }
 
   Future<void> _confirmLogout() async {
@@ -88,6 +236,11 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
       return;
     }
     setState(() => _selectedIndex = index);
+    if (index == 3) {
+      _fetchPatientRequests();
+    } else if (index == 4) {
+      _fetchAppointments();
+    }
   }
 
   static const List<int> _bottomNavMenuIndices = [0, 3, 4, 2, 1];
@@ -524,22 +677,18 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
       case 3:
         return PatientRequestsSection(
           requests: _requests,
-          onUpdateStatus: (id, status) {
-            setState(() {
-              final item = _requests.firstWhere((r) => r.id == id);
-              item.status = status;
-            });
-          },
+          isLoading: _isLoadingRequests,
+          errorMessage: _requestsError,
+          onRefresh: _fetchPatientRequests,
+          onUpdateStatus: _updatePatientRequestStatus,
         );
       case 4:
         return AppointmentsSection(
           appointments: _appointments,
-          onUpdateStatus: (id, status) {
-            setState(() {
-              final item = _appointments.firstWhere((a) => a.id == id);
-              item.status = status;
-            });
-          },
+          isLoading: _isLoadingAppointments,
+          errorMessage: _appointmentsError,
+          onRefresh: _fetchAppointments,
+          onUpdateStatus: _updateAppointmentStatus,
         );
       case 5:
         return PatientHistorySection(history: _history);

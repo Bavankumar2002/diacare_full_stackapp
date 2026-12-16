@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../providers/doctor_auth_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/doctor_avatar.dart';
 import '../dashboard/doctor_dashboard_shell.dart';
 
 class DoctorProfileSetupScreen extends StatefulWidget {
@@ -26,7 +28,10 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
   final _hospitalController = TextEditingController();
   final _customSpecializationController = TextEditingController();
   final _altPhoneController = TextEditingController();
+  final ImagePicker _imagePicker = ImagePicker();
 
+  Uint8List? _localPhotoBytes;
+  bool _isUploadingPhoto = false;
   String? _selectedSpecialization;
   String _morningFrom = '09:00 AM';
   String _morningTo = '01:00 PM';
@@ -108,6 +113,98 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     if (picked != null) {
       setState(() => onPicked(_format12HourTime(picked)));
     }
+  }
+
+  Future<void> _pickAndUploadPhoto(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _localPhotoBytes = bytes;
+        _isUploadingPhoto = true;
+      });
+
+      final auth = context.read<DoctorAuthProvider>();
+      final ok = await auth.uploadProfilePhoto(bytes, picked.name);
+
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Profile photo uploaded successfully!'
+                : (auth.errorMessage ?? 'Failed to upload profile photo.'),
+          ),
+          backgroundColor:
+              ok ? DoctorConstants.statusNormal : DoctorConstants.statusDanger,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not pick image: $e'),
+          backgroundColor: DoctorConstants.statusDanger,
+        ),
+      );
+    }
+  }
+
+  void _showPhotoSourceSheet() {
+    if (_isUploadingPhoto) return;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Select Profile Photo',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined,
+                    color: DoctorConstants.primaryTeal),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAndUploadPhoto(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined,
+                    color: DoctorConstants.primaryTeal),
+                title: const Text('Take a Photo'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAndUploadPhoto(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _submitProfile() async {
@@ -220,7 +317,118 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
                           'Provide your practice details and consultation timings for patients.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 22),
+                        Center(
+                          child: Column(
+                            children: [
+                              GestureDetector(
+                                onTap: _showPhotoSourceSheet,
+                                child: Stack(
+                                  alignment: Alignment.bottomRight,
+                                  children: [
+                                    Container(
+                                      width: 96,
+                                      height: 96,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: DoctorConstants.primaryTeal
+                                              .withValues(alpha: 0.35),
+                                          width: 2.5,
+                                        ),
+                                      ),
+                                      child: ClipOval(
+                                        child: _localPhotoBytes != null
+                                            ? Image.memory(
+                                                _localPhotoBytes!,
+                                                width: 96,
+                                                height: 96,
+                                                fit: BoxFit.cover,
+                                              )
+                                            : (auth.doctor?.profilePhoto
+                                                        .trim()
+                                                        .isNotEmpty ??
+                                                    false)
+                                                ? DoctorAvatarWidget(
+                                                    name: auth.doctor?.name ??
+                                                        'Doctor',
+                                                    profilePhoto: auth
+                                                        .doctor!.profilePhoto,
+                                                    radius: 48,
+                                                  )
+                                                : Container(
+                                                    color: DoctorConstants
+                                                        .primaryTealLight,
+                                                    child: const Icon(
+                                                      Icons
+                                                          .person_add_alt_1_rounded,
+                                                      size: 40,
+                                                      color: DoctorConstants
+                                                          .primaryTealDark,
+                                                    ),
+                                                  ),
+                                      ),
+                                    ),
+                                    if (_isUploadingPhoto)
+                                      Positioned.fill(
+                                        child: Container(
+                                          decoration: const BoxDecoration(
+                                            color: Colors.black38,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Center(
+                                            child: SizedBox(
+                                              width: 26,
+                                              height: 26,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.5,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    Container(
+                                      padding: const EdgeInsets.all(7),
+                                      decoration: BoxDecoration(
+                                        color: DoctorConstants.primaryTeal,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.camera_alt_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: _isUploadingPhoto
+                                    ? null
+                                    : _showPhotoSourceSheet,
+                                icon: const Icon(Icons.upload_rounded, size: 18),
+                                label: Text(
+                                  (_localPhotoBytes != null ||
+                                          (auth.doctor?.profilePhoto
+                                                  .trim()
+                                                  .isNotEmpty ??
+                                              false))
+                                      ? 'Change Profile Photo'
+                                      : 'Upload Profile Photo',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         DoctorTextField(
                           controller: _nameController,
                           label: 'Doctor Name *',

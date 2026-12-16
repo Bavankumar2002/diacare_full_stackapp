@@ -2281,19 +2281,62 @@ class ConsultationScheduleSection extends StatelessWidget {
 class PatientRequestsSection extends StatelessWidget {
   final List<PatientRequestItem> requests;
   final void Function(String id, String status) onUpdateStatus;
+  final bool isLoading;
+  final String? errorMessage;
+  final Future<void> Function()? onRefresh;
 
   const PatientRequestsSection({
     super.key,
     required this.requests,
     required this.onUpdateStatus,
+    this.isLoading = false,
+    this.errorMessage,
+    this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading && requests.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (errorMessage != null && requests.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: DoctorConstants.statusDanger,
+                size: 44,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                errorMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (onRefresh != null) ...[
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     final pendingCount = requests.where((r) => r.status == 'Pending').length;
     final acceptedCount = requests.where((r) => r.status == 'Accepted').length;
 
-    return ListView(
+    final listView = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
         AnimatedStaggeredEntrance(
@@ -2319,6 +2362,33 @@ class PatientRequestsSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (requests.isEmpty)
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.inbox_rounded,
+                    size: 46,
+                    color: Colors.grey.shade400,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No patient requests yet',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'When patients book a consultation with you from the DiaCare app, their requests will appear here.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ...List.generate(requests.length, (index) {
           final req = requests[index];
           final isUrgent = req.urgency == 'High';
@@ -2327,6 +2397,9 @@ class PatientRequestsSection extends StatelessWidget {
               : req.status == 'Declined'
                   ? DoctorConstants.statusDanger
                   : DoctorConstants.statusWarning;
+          final patientSubtitle = req.age > 0
+              ? '${req.patientName} (${req.age} yrs, ${req.gender})'
+              : '${req.patientName} (${req.gender})';
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -2334,8 +2407,11 @@ class PatientRequestsSection extends StatelessWidget {
               index: index + 1,
               child: Card(
                 margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _showRequestDetailsModal(context, req),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2348,7 +2424,9 @@ class PatientRequestsSection extends StatelessWidget {
                                 ? DoctorConstants.statusDanger.withValues(alpha: 0.14)
                                 : DoctorConstants.primaryTealLight,
                             child: Text(
-                              req.patientName[0],
+                              req.patientName.isNotEmpty
+                                  ? req.patientName[0].toUpperCase()
+                                  : 'P',
                               style: TextStyle(
                                 fontSize: 14,
                                 color: isUrgent
@@ -2367,7 +2445,7 @@ class PatientRequestsSection extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    '${req.patientName} (${req.age} yrs, ${req.gender})',
+                                    patientSubtitle,
                                     maxLines: 1,
                                     softWrap: false,
                                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -2467,11 +2545,237 @@ class PatientRequestsSection extends StatelessWidget {
                       ),
                     ],
                   ),
+                  ),
                 ),
               ),
             ),
           );
         }),
+      ],
+    );
+
+    if (onRefresh != null) {
+      return RefreshIndicator(
+        color: DoctorConstants.primaryTeal,
+        onRefresh: onRefresh!,
+        child: listView,
+      );
+    }
+    return listView;
+  }
+
+  void _showRequestDetailsModal(BuildContext context, PatientRequestItem req) {
+    final isUrgent = req.urgency == 'High';
+    final statusColor = req.status == 'Accepted'
+        ? DoctorConstants.statusNormal
+        : req.status == 'Declined'
+            ? DoctorConstants.statusDanger
+            : DoctorConstants.statusWarning;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: isUrgent
+                          ? DoctorConstants.statusDanger.withValues(alpha: 0.14)
+                          : DoctorConstants.primaryTealLight,
+                      child: Text(
+                        req.patientName.isNotEmpty
+                            ? req.patientName[0].toUpperCase()
+                            : 'P',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: isUrgent
+                              ? DoctorConstants.statusDanger
+                              : DoctorConstants.primaryTealDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            req.patientName,
+                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            req.age > 0
+                                ? '${req.age} yrs • ${req.gender}'
+                                : req.gender,
+                            style: Theme.of(ctx).textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: 'Close',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (isUrgent)
+                      const DoctorStatusChip(
+                        label: 'Urgent',
+                        color: DoctorConstants.statusDanger,
+                      ),
+                    DoctorStatusChip(label: req.status, color: statusColor),
+                  ],
+                ),
+                const Divider(height: 24),
+                _detailRow(
+                  ctx,
+                  Icons.schedule_rounded,
+                  'Requested Slot',
+                  req.requestedSlot,
+                ),
+                if (req.patientPhone.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _detailRow(
+                    ctx,
+                    Icons.phone_outlined,
+                    'Patient Phone',
+                    req.patientPhone,
+                  ),
+                ],
+                if (req.createdAt.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _detailRow(
+                    ctx,
+                    Icons.calendar_today_outlined,
+                    'Requested On',
+                    req.createdAt,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Text(
+                  'Symptoms / Reason',
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).scaffoldBackgroundColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    req.symptoms.isNotEmpty ? req.symptoms : 'No details provided.',
+                    style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                          height: 1.45,
+                          color: Theme.of(ctx).colorScheme.onSurface,
+                        ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                if (req.status == 'Pending')
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            onUpdateStatus(req.id, 'Accepted');
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: DoctorConstants.statusNormal,
+                            minimumSize: const Size(0, 44),
+                          ),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Accept'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            onUpdateStatus(req.id, 'Declined');
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: DoctorConstants.statusDanger,
+                            side: const BorderSide(color: DoctorConstants.statusDanger),
+                            minimumSize: const Size(0, 44),
+                          ),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          label: const Text('Decline'),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(BuildContext context, IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: DoctorConstants.primaryTeal),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -2495,11 +2799,17 @@ class PatientRequestsSection extends StatelessWidget {
 class AppointmentsSection extends StatefulWidget {
   final List<AppointmentItem> appointments;
   final void Function(String id, String status) onUpdateStatus;
+  final bool isLoading;
+  final String? errorMessage;
+  final Future<void> Function()? onRefresh;
 
   const AppointmentsSection({
     super.key,
     required this.appointments,
     required this.onUpdateStatus,
+    this.isLoading = false,
+    this.errorMessage,
+    this.onRefresh,
   });
 
   @override
@@ -2511,6 +2821,42 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isLoading && widget.appointments.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (widget.errorMessage != null && widget.appointments.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: DoctorConstants.statusDanger,
+                size: 44,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                widget.errorMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (widget.onRefresh != null) ...[
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: widget.onRefresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     final items = _filter == 'All'
         ? widget.appointments
         : widget.appointments.where((a) => a.status == _filter).toList();
@@ -2543,11 +2889,39 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
           ),
         ),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
+          child: items.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    const SizedBox(height: 60),
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 48,
+                      color: Colors.grey.shade400,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _filter == 'All'
+                          ? 'No appointments yet'
+                          : 'No $_filter appointments',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Accepted patient consultation requests will appear here as scheduled visits.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                )
+              : ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(20),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
               final apt = items[index];
               final color = apt.status == 'Completed'
                   ? DoctorConstants.statusNormal
@@ -2590,7 +2964,9 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      '${apt.patientName} (${apt.age} yrs)',
+                                      apt.age > 0
+                                          ? '${apt.patientName} (${apt.age} yrs)'
+                                          : apt.patientName,
                                       maxLines: 1,
                                       softWrap: false,
                                       style: const TextStyle(

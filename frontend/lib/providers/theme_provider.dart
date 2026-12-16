@@ -12,11 +12,13 @@ class ThemeProvider with ChangeNotifier {
   final ApiService _api = ApiService();
 
   bool _isDarkMode = false;
+  bool _isPremium = false;
   String _language = 'en'; // 'en' or 'ta' (Tamil)
   HealthTipModel? _dailyTip;
   bool _isLoadingTip = false;
 
   bool get isDarkMode => _isDarkMode;
+  bool get isPremium => _isPremium;
   String get language => _language;
   HealthTipModel? get dailyTip => _dailyTip;
   bool get isLoadingTip => _isLoadingTip;
@@ -24,6 +26,23 @@ class ThemeProvider with ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _isDarkMode = prefs.getBool(AppConstants.keyDarkMode) ?? false;
+    _isPremium = (prefs.getString('user_subscription_plan') ?? 'free') == 'premium';
+    notifyListeners();
+  }
+
+  Future<void> refreshSubscriptionPlan() async {
+    final prefs = await SharedPreferences.getInstance();
+    final nextPremium = (prefs.getString('user_subscription_plan') ?? 'free') == 'premium';
+    if (nextPremium != _isPremium) {
+      _isPremium = nextPremium;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setSubscriptionPlan(String plan) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_subscription_plan', plan);
+    _isPremium = plan == 'premium';
     notifyListeners();
   }
 
