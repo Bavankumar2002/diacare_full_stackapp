@@ -101,6 +101,20 @@ class PatientHistoryItem {
     required this.prescriptionSummary,
     required this.sugarReading,
   });
+
+  factory PatientHistoryItem.fromJson(Map<String, dynamic> json) {
+    return PatientHistoryItem(
+      id: (json['id'] ?? '').toString(),
+      patientName: (json['patient_name'] ?? 'Patient').toString(),
+      age: int.tryParse((json['age'] ?? '0').toString()) ?? 0,
+      lastVisit: (json['last_visit'] ?? '').toString(),
+      diagnosis: (json['diagnosis'] ?? 'General Consultation').toString(),
+      prescriptionSummary:
+          (json['prescription_summary'] ?? 'No active medications recorded')
+              .toString(),
+      sugarReading: (json['sugar_reading'] ?? 'No reading logged').toString(),
+    );
+  }
 }
 
 class DoctorNotificationItem {

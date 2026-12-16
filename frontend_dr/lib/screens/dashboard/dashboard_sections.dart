@@ -3040,7 +3040,17 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
 
 class PatientHistorySection extends StatefulWidget {
   final List<PatientHistoryItem> history;
-  const PatientHistorySection({super.key, required this.history});
+  final bool isLoading;
+  final String? errorMessage;
+  final Future<void> Function()? onRefresh;
+
+  const PatientHistorySection({
+    super.key,
+    required this.history,
+    this.isLoading = false,
+    this.errorMessage,
+    this.onRefresh,
+  });
 
   @override
   State<PatientHistorySection> createState() => _PatientHistorySectionState();
@@ -3051,10 +3061,43 @@ class _PatientHistorySectionState extends State<PatientHistorySection> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isLoading && widget.history.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (widget.errorMessage != null && widget.history.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 46, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text(
+                widget.errorMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (widget.onRefresh != null) ...[
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: widget.onRefresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     final filtered = widget.history.where((h) {
       final q = _query.toLowerCase();
       return h.patientName.toLowerCase().contains(q) ||
-          h.diagnosis.toLowerCase().contains(q);
+          h.diagnosis.toLowerCase().contains(q) ||
+          h.prescriptionSummary.toLowerCase().contains(q);
     }).toList();
 
     return Column(
@@ -3070,83 +3113,124 @@ class _PatientHistorySectionState extends State<PatientHistorySection> {
           ),
         ),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 14),
-            itemBuilder: (context, index) {
-              final item = filtered[index];
-              return AnimatedStaggeredEntrance(
-                index: index,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 10,
-                          runSpacing: 8,
+          child: filtered.isEmpty
+              ? RefreshIndicator(
+                  onRefresh: widget.onRefresh ?? () async {},
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      const SizedBox(height: 80),
+                      Center(
+                        child: Column(
                           children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: DoctorConstants.primaryTealLight,
-                                  child: Text(
-                                    item.patientName[0],
-                                    style: const TextStyle(
-                                      color: DoctorConstants.primaryTealDark,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '${item.patientName} (${item.age} yrs)',
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                ),
-                              ],
+                            const Icon(Icons.history_edu_rounded, size: 48, color: Colors.grey),
+                            const SizedBox(height: 12),
+                            Text(
+                              widget.history.isEmpty
+                                  ? 'No patient history records yet'
+                                  : 'No matching patients found',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            DoctorStatusChip(
-                              label: item.sugarReading,
-                              color: DoctorConstants.accentBlue,
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.history.isEmpty
+                                  ? 'Accepted patient consultations will appear here.'
+                                  : 'Try a different name or diagnosis keyword.',
+                              style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        Text('Last Visit: ${item.lastVisit}', style: Theme.of(context).textTheme.bodyMedium),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Diagnosis: ${item.diagnosis}',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 4),
-                              Text('Rx: ${item.prescriptionSummary}'),
-                            ],
+                      ),
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: widget.onRefresh ?? () async {},
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(20),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      final initial = item.patientName.trim().isNotEmpty
+                          ? item.patientName.trim()[0].toUpperCase()
+                          : 'P';
+                      final titleText = item.age > 0
+                          ? '${item.patientName} (${item.age} yrs)'
+                          : item.patientName;
+                      return AnimatedStaggeredEntrance(
+                        index: index,
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 18,
+                                          backgroundColor: DoctorConstants.primaryTealLight,
+                                          child: Text(
+                                            initial,
+                                            style: const TextStyle(
+                                              color: DoctorConstants.primaryTealDark,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          titleText,
+                                          style: Theme.of(context).textTheme.titleMedium,
+                                        ),
+                                      ],
+                                    ),
+                                    DoctorStatusChip(
+                                      label: item.sugarReading,
+                                      color: DoctorConstants.accentBlue,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Text('Last Visit: ${item.lastVisit}', style: Theme.of(context).textTheme.bodyMedium),
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).scaffoldBackgroundColor,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Diagnosis: ${item.diagnosis}',
+                                        style: const TextStyle(fontWeight: FontWeight.w600),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text('Rx: ${item.prescriptionSummary}'),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
-              );
-            },
-          ),
         ),
       ],
     );

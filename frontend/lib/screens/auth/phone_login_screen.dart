@@ -77,7 +77,11 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
               const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('OTP sent! Use demo code: ${result['otp'] ?? '1234'}'),
+                child: Text(
+                  result['dev_otp'] != null
+                      ? 'OTP sent! Dev code: ${result['dev_otp']}'
+                      : 'OTP sent to +91 $phone',
+                ),
               ),
             ],
           ),

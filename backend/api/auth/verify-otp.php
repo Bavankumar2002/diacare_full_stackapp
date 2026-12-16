@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $data = getRequestBody();
 $rawPhone = trim($data['phone'] ?? '');
-$otp      = trim($data['otp'] ?? '');
+$otp      = trim((string)($data['otp'] ?? ''));
 
 $phone = preg_replace('/[^\d]/', '', $rawPhone);
 if (strlen($phone) > 10 && substr($phone, 0, 2) === '91') {
@@ -24,17 +24,59 @@ if (strlen($phone) !== 10) {
     sendError('Please enter a valid 10-digit mobile number.');
 }
 
-if (empty($otp)) {
-    sendError('Please enter the 4-digit OTP.');
-}
-
-// User explicitly requested static OTP 1234
-if ($otp !== '1234') {
-    sendError('Invalid OTP. Please enter 1234.', 401);
+if (!preg_match('/^\d{6}$/', $otp)) {
+    sendError('Please enter a valid 6-digit OTP.');
 }
 
 try {
     $pdo = Database::getConnection();
+
+    // Ensure customer_otps table exists
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS customer_otps (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            phone VARCHAR(15) NOT NULL,
+            otp_hash VARCHAR(255) NOT NULL,
+            expires_at DATETIME NOT NULL,
+            attempts INT NOT NULL DEFAULT 0,
+            verified_at DATETIME NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_customer_otps_phone (phone, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    // Fetch latest unverified OTP for this phone
+    $stmtOtp = $pdo->prepare("
+        SELECT id, otp_hash, expires_at, attempts
+        FROM customer_otps
+        WHERE phone = :phone AND verified_at IS NULL
+        ORDER BY id DESC
+        LIMIT 1
+    ");
+    $stmtOtp->execute([':phone' => $phone]);
+    $otpRecord = $stmtOtp->fetch();
+
+    if (!$otpRecord) {
+        sendError('No active OTP found. Please request a new OTP.', 401);
+    }
+
+    if ((int)$otpRecord['attempts'] >= 5) {
+        sendError('Too many failed attempts. Please request a new OTP.', 429);
+    }
+
+    if (strtotime($otpRecord['expires_at']) < time()) {
+        sendError('OTP has expired. Please request a new OTP.', 401);
+    }
+
+    if (!password_verify($otp, $otpRecord['otp_hash'])) {
+        $incStmt = $pdo->prepare("UPDATE customer_otps SET attempts = attempts + 1 WHERE id = :id");
+        $incStmt->execute([':id' => $otpRecord['id']]);
+        sendError('Invalid OTP. Please check and try again.', 401);
+    }
+
+    // Mark OTP as verified
+    $markStmt = $pdo->prepare("UPDATE customer_otps SET verified_at = NOW() WHERE id = :id");
+    $markStmt->execute([':id' => $otpRecord['id']]);
 
     // Check if user with this phone exists
     $stmt = $pdo->prepare("SELECT id, name, email, phone FROM users WHERE phone = :phone LIMIT 1");

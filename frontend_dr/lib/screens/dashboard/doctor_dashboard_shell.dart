@@ -28,7 +28,9 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
   List<AppointmentItem> _appointments = [];
   bool _isLoadingAppointments = true;
   String? _appointmentsError;
-  late List<PatientHistoryItem> _history;
+  List<PatientHistoryItem> _history = [];
+  bool _isLoadingHistory = true;
+  String? _historyError;
   late List<DoctorNotificationItem> _notifications;
 
   static const List<_MenuItem> _menuItems = [
@@ -46,10 +48,37 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
   @override
   void initState() {
     super.initState();
-    _history = DoctorSampleData.initialHistory();
     _notifications = DoctorSampleData.initialNotifications();
     _fetchPatientRequests();
     _fetchAppointments();
+    _fetchPatientHistory();
+  }
+
+  Future<void> _fetchPatientHistory() async {
+    setState(() {
+      _isLoadingHistory = true;
+      _historyError = null;
+    });
+
+    final res = await _api.get('/api/doctor/patient-history.php');
+    if (!mounted) return;
+
+    if (res.success && res.data != null) {
+      final rawList = res.data['history'] as List<dynamic>? ?? [];
+      setState(() {
+        _history = rawList
+            .map((e) => PatientHistoryItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+        _isLoadingHistory = false;
+      });
+    } else {
+      setState(() {
+        _historyError = res.message.isNotEmpty
+            ? res.message
+            : 'Failed to load patient history.';
+        _isLoadingHistory = false;
+      });
+    }
   }
 
   Future<void> _fetchAppointments() async {
@@ -240,6 +269,8 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
       _fetchPatientRequests();
     } else if (index == 4) {
       _fetchAppointments();
+    } else if (index == 5) {
+      _fetchPatientHistory();
     }
   }
 
@@ -262,10 +293,22 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
     final pendingReqCount = _requests.where((r) => r.status == 'Pending').length;
     final bottomIdx = _bottomNavMenuIndices.indexOf(_selectedIndex);
 
-    return Scaffold(
+    return PopScope(
+      canPop: isDesktop || _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+        }
+      },
+      child: Scaffold(
       appBar: (isDesktop || _selectedIndex == 0)
           ? null
           : AppBar(
+              leading: IconButton(
+                tooltip: 'Back to Dashboard',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => setState(() => _selectedIndex = 0),
+              ),
               title: Text(_menuItems[_selectedIndex].title),
               actions: [
                 IconButton(
@@ -339,6 +382,7 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
                 setState(() => _selectedIndex = _bottomNavMenuIndices[idx]);
               },
             ),
+      ),
     );
   }
 
@@ -691,7 +735,12 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
           onUpdateStatus: _updateAppointmentStatus,
         );
       case 5:
-        return PatientHistorySection(history: _history);
+        return PatientHistorySection(
+          history: _history,
+          isLoading: _isLoadingHistory,
+          errorMessage: _historyError,
+          onRefresh: _fetchPatientHistory,
+        );
       case 6:
         return NotificationsSection(
           notifications: _notifications,

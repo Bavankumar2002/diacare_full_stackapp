@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
+-- Table: customer_otps
+-- Stores hashed 6-digit random OTPs with expiry & attempt tracking
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `customer_otps` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `phone` VARCHAR(15) NOT NULL,
+    `otp_hash` VARCHAR(255) NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    `attempts` INT NOT NULL DEFAULT 0,
+    `verified_at` DATETIME NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_customer_otps_phone` (`phone`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
 -- Table: profiles
 -- Detailed medical and personal information
 -- -----------------------------------------------------------------------------

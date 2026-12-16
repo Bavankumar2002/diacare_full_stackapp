@@ -1,5 +1,5 @@
 // =============================================================================
-// DiaCare - 4-Digit OTP Verification Screen (Static OTP: 1234)
+// DiaCare - 6-Digit OTP Verification Screen (Random OTP)
 // =============================================================================
 
 import 'dart:async';
@@ -60,11 +60,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     super.dispose();
   }
 
-  void _autoFillDemoOtp() {
-    const demo = '1234';
-    _otpController.text = demo;
+  void _autoFillDevOtp(String code) {
+    _otpController.text = code;
     _otpController.selection = TextSelection.fromPosition(
-      const TextPosition(offset: demo.length),
+      TextPosition(offset: code.length),
     );
     setState(() {});
   }
@@ -77,9 +76,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     if (result != null) {
       _startCountdown();
+      final devOtp = result['dev_otp']?.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('New OTP sent! Code is 1234'),
+        SnackBar(
+          content: Text(
+            devOtp != null
+                ? 'New OTP sent! Dev code: $devOtp'
+                : 'OTP resent to +91 ${widget.phone}',
+          ),
           backgroundColor: AppConstants.primaryTeal,
         ),
       );
@@ -141,7 +145,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         );
       }
     } else {
-      final msg = authProvider.errorMessage ?? 'Invalid OTP. Please enter 1234.';
+      final msg = authProvider.errorMessage ?? 'Invalid OTP';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
@@ -153,6 +157,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -235,82 +240,84 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.key_rounded, color: Color(0xFF16A34A), size: 22),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Demo Static OTP',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF166534),
+                    if (authProvider.lastDevOtp != null) ...[
+                      const SizedBox(height: 24),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.key_rounded, color: Color(0xFF16A34A), size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Local Dev OTP',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF166534),
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  'Your 4-digit code is 1234',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF14532D),
+                                  Text(
+                                    'Your 6-digit code is ${authProvider.lastDevOtp}',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF14532D),
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              backgroundColor: const Color(0xFFDCFCE7),
-                              foregroundColor: const Color(0xFF15803D),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                ],
                               ),
                             ),
-                            onPressed: _autoFillDemoOtp,
-                            icon: const Icon(Icons.touch_app_rounded, size: 16),
-                            label: const Text(
-                              'Auto Fill',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                backgroundColor: const Color(0xFFDCFCE7),
+                                foregroundColor: const Color(0xFF15803D),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              onPressed: () => _autoFillDevOtp(authProvider.lastDevOtp!),
+                              icon: const Icon(Icons.touch_app_rounded, size: 16),
+                              label: const Text(
+                                'Auto Fill',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 24),
                     TextFormField(
                       controller: _otpController,
                       keyboardType: TextInputType.number,
-                      maxLength: 4,
+                      maxLength: 6,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 12,
+                        letterSpacing: 10,
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
-                        hintText: '••••',
+                        hintText: '••••••',
                         counterText: '',
                       ),
                       validator: (val) {
                         final code = (val ?? '').trim();
-                        if (code.length != 4) return 'Enter the 4-digit OTP';
+                        if (code.length != 6) return 'Enter the 6-digit OTP';
                         return null;
                       },
                       onFieldSubmitted: (_) => _handleVerify(),

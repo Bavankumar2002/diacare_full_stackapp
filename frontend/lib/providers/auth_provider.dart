@@ -19,6 +19,7 @@ class AuthProvider with ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   bool _hasProfile = false;
+  String? _lastDevOtp;
 
   UserModel? get user => _user;
   ProfileModel? get profile => _profile;
@@ -27,6 +28,7 @@ class AuthProvider with ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   bool get hasProfile => _hasProfile;
+  String? get lastDevOtp => _lastDevOtp;
 
   /// Check stored token for automatic login
   Future<bool> tryAutoLogin() async {
@@ -79,10 +81,11 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Request Mobile OTP (Static OTP: 1234)
+  /// Request Mobile OTP (6-digit random OTP)
   Future<Map<String, dynamic>?> sendOtp(String phone) async {
     _isLoading = true;
     _errorMessage = null;
+    _lastDevOtp = null;
     notifyListeners();
 
     final res = await _api.post('api/auth/send-otp.php', body: {
@@ -92,8 +95,10 @@ class AuthProvider with ChangeNotifier {
     _isLoading = false;
 
     if (res.success && res.data != null) {
+      final data = res.data as Map<String, dynamic>;
+      _lastDevOtp = data['dev_otp']?.toString();
       notifyListeners();
-      return res.data as Map<String, dynamic>;
+      return data;
     } else {
       _errorMessage = res.message;
       notifyListeners();
