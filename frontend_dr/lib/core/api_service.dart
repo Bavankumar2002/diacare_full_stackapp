@@ -42,7 +42,9 @@ class DoctorApiService {
     final prefs = await SharedPreferences.getInstance();
     _authToken = prefs.getString(DoctorConstants.keyJwtToken);
     final customUrl = prefs.getString(DoctorConstants.keyBaseUrl);
-    if (customUrl != null && customUrl.trim().isNotEmpty) {
+    if (customUrl != null &&
+        customUrl.trim().isNotEmpty &&
+        !customUrl.contains('diacare.ct.ws')) {
       _baseUrl = customUrl.trim();
     } else {
       _baseUrl = DoctorConstants.defaultBaseUrl;

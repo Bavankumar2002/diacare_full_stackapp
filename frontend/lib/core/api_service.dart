@@ -50,6 +50,7 @@ class ApiService {
     final customUrl = prefs.getString(AppConstants.keyBaseUrl);
     if (customUrl != null &&
         customUrl.trim().isNotEmpty &&
+        !customUrl.contains('diacare.ct.ws') &&
         !customUrl.contains('shreetechhub.com') &&
         !customUrl.contains('diacare_api')) {
       _baseUrl = customUrl.trim();

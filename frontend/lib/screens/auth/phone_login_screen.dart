@@ -23,11 +23,29 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   final FocusNode _phoneFocusNode = FocusNode();
   bool _isPhoneValid = false;
   bool _isLoading = false;
+  String? _bannerImageUrl;
+  String _bannerTitle = 'Diabetes Care Backed by Science';
 
   @override
   void initState() {
     super.initState();
     _phoneController.addListener(_onPhoneChanged);
+    _loadLoginBanner();
+  }
+
+  Future<void> _loadLoginBanner() async {
+    try {
+      final res = await ApiService().get('api/app/login-banner.php');
+      if (!mounted) return;
+      if (res.success && res.data is Map) {
+        final img = res.data['image_url']?.toString().trim() ?? '';
+        final title = res.data['title']?.toString().trim() ?? '';
+        setState(() {
+          _bannerImageUrl = img.isNotEmpty ? img : null;
+          if (title.isNotEmpty) _bannerTitle = title;
+        });
+      }
+    } catch (_) {}
   }
 
   void _onPhoneChanged() {
@@ -168,6 +186,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               if (!mounted) return;
+              _loadLoginBanner();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('Server URL set to: ${apiService.baseUrl}')),
               );
@@ -245,12 +264,13 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Hero Illustration Banner
+                  // 1. Hero Banner (Static Image / Admin-Configurable)
                   if (!isKeyboardOpen)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       child: Container(
                         height: size.height * 0.32,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
                           gradient: const LinearGradient(
@@ -263,25 +283,39 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                             ],
                           ),
                         ),
-                        child: const Center(
-                          child: DiabeticIllustration(
-                            size: 210,
-                            animate: true,
-                            showBadges: true,
-                          ),
-                        ),
+                        child: _bannerImageUrl != null
+                            ? Image.network(
+                                _bannerImageUrl!,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Center(
+                                  child: DiabeticIllustration(
+                                    size: 210,
+                                    animate: false,
+                                    showBadges: true,
+                                  ),
+                                ),
+                              )
+                            : const Center(
+                                child: DiabeticIllustration(
+                                  size: 210,
+                                  animate: false,
+                                  showBadges: true,
+                                ),
+                              ),
                       ),
                     ),
 
                   const SizedBox(height: 12),
 
                   // 2. Headline
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
-                      'Diabetes Care Backed by Science',
+                      _bannerTitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),

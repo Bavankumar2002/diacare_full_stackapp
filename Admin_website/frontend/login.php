@@ -99,10 +99,16 @@ $csrfToken = admin_csrf_token();
                 const payload = Object.fromEntries(formData.entries());
                 const res = await fetch(`${BASE_PATH}/backend/auth/login.php`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                const json = await res.json();
+                const rawText = await res.text();
+                let json = null;
+                try {
+                    json = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error(`Server returned invalid response (HTTP ${res.status}). Check backend URL/PHP logs.`);
+                }
                 if (!res.ok || json.status !== 'success') {
                     throw new Error(json.message || 'Authentication failed.');
                 }

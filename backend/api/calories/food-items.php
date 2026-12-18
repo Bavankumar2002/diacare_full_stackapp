@@ -16,8 +16,8 @@ $category = trim($_GET['category'] ?? '');
 try {
     $pdo = Database::getConnection();
 
-    $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 250;
-    if ($limit <= 0 || $limit > 1000) $limit = 250;
+    $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 2000;
+    if ($limit <= 0 || $limit > 5000) $limit = 2000;
 
     $sql = "SELECT id, name, category, serving_size, calories, carbs_g, protein_g, fat_g, image_url FROM food_items WHERE 1=1";
     $params = [];
@@ -33,13 +33,24 @@ try {
         $params[':category'] = $category;
     }
 
-    $sql .= " ORDER BY (category = 'Breakfast') DESC, (category = 'Lunch/Dinner') DESC, name ASC";
+    $sql .= " ORDER BY (id > 1000) DESC, CASE WHEN id > 1000 THEN -id ELSE 0 END ASC, (category = 'Breakfast') DESC, (category = 'Lunch/Dinner') DESC, name ASC";
 
     $sql .= " LIMIT " . $limit;
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $items = $stmt->fetchAll();
+
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    if ($host !== '') {
+        foreach ($items as &$item) {
+            if (!empty($item['image_url']) && str_starts_with($item['image_url'], '/')) {
+                $item['image_url'] = $scheme . '://' . $host . $item['image_url'];
+            }
+        }
+        unset($item);
+    }
 
     // Also get distinct categories
     $catStmt = $pdo->query("SELECT DISTINCT category FROM food_items WHERE category IS NOT NULL AND category != '' ORDER BY category ASC");

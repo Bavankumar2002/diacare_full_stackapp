@@ -23,7 +23,7 @@ sendSuccess('DiaCare Diabetes Patient Management REST API is running.', [
     'db_connected'=> $dbConnected,
     'server_time' => date('Y-m-d H:i:s'),
     'endpoints'   => [
-        'auth' => [
+        'auth'  => [
             'POST /api/auth/register.php',
             'POST /api/auth/login.php',
             'POST /api/auth/forgot-password.php',

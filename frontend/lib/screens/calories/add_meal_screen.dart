@@ -311,33 +311,45 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 const SizedBox(height: 12),
 
                 // Category Filter Chips (Horizontal Scroll)
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final cat = _categories[i];
-                      final isSelected = _selectedCategory == cat['key'];
-                      return FilterChip(
-                        label: Text(cat['label']!),
-                        selected: isSelected,
-                        selectedColor: const Color(0xFFCCFBF1),
-                        checkmarkColor: const Color(0xFF0D9488),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? const Color(0xFF0F766E) : Colors.black87,
-                        ),
-                        backgroundColor: Theme.of(context).cardColor,
-                        side: BorderSide(
-                          color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
-                        ),
-                        onSelected: (_) => _onCategorySelected(cat['key']!),
-                      );
-                    },
-                  ),
+                Builder(
+                  builder: (context) {
+                    final dynamicCats = calProv.foodCategories;
+                    final knownKeys = _categories.map((c) => c['key']!).toSet();
+                    final allCategories = [
+                      ..._categories,
+                      ...dynamicCats
+                          .where((c) => !knownKeys.contains(c))
+                          .map((c) => {'key': c, 'label': '🍽️ $c'}),
+                    ];
+                    return SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: allCategories.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, i) {
+                          final cat = allCategories[i];
+                          final isSelected = _selectedCategory == cat['key'];
+                          return FilterChip(
+                            label: Text(cat['label']!),
+                            selected: isSelected,
+                            selectedColor: const Color(0xFFCCFBF1),
+                            checkmarkColor: const Color(0xFF0D9488),
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isSelected ? const Color(0xFF0F766E) : Colors.black87,
+                            ),
+                            backgroundColor: Theme.of(context).cardColor,
+                            side: BorderSide(
+                              color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                            ),
+                            onSelected: (_) => _onCategorySelected(cat['key']!),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 14),
 

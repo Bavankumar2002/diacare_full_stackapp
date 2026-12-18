@@ -3,15 +3,35 @@
 // DiaCare Admin Website - Standardized JSON Response & Input Helpers
 // =============================================================================
 
+if (ob_get_level() === 0) {
+    ob_start();
+}
+
 class ResponseHelper {
     public static function json(string $status, string $message, mixed $data = null, int $code = 200): never {
-        http_response_code($code);
-        header('Content-Type: application/json; charset=UTF-8');
-        echo json_encode([
+        // Discard any accidental warnings/whitespace emitted before JSON output
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        if (!headers_sent()) {
+            http_response_code($code);
+            header('Content-Type: application/json; charset=UTF-8');
+        }
+        $payload = json_encode([
             'status'  => $status,
             'message' => $message,
             'data'    => $data,
-        ], JSON_UNESCAPED_UNICODE);
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        if ($payload === false) {
+            $payload = json_encode([
+                'status'  => 'error',
+                'message' => 'JSON encoding failed.',
+                'data'    => null,
+            ]);
+        }
+
+        echo $payload;
         exit;
     }
 

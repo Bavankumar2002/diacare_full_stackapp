@@ -85,10 +85,16 @@ const AdminUI = (() => {
       headers,
     });
 
-    const json = await res.json().catch(() => ({
-      status: 'error',
-      message: `Unexpected server response (HTTP ${res.status})`,
-    }));
+    const rawText = await res.text();
+    let json;
+    try {
+      json = JSON.parse(rawText);
+    } catch (_) {
+      json = {
+        status: 'error',
+        message: `Unexpected server response (HTTP ${res.status})`,
+      };
+    }
 
     if (res.status === 401) {
       window.location.href = `${getBasePath()}/frontend/login.php`;

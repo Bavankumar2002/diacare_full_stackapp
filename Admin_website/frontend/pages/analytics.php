@@ -8,7 +8,7 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="stat-card anim-fade-up anim-delay-1">
         <div class="stat-top"><div class="stat-label">Food Database Items</div><div class="stat-icon">🥗</div></div>
         <div class="stat-value" id="anFoodItems">0</div>
-        <div class="stat-sub">Available meal items</div>
+        <div class="stat-sub">Available meal items • <a href="food_items.php" style="color:var(--primary);font-weight:600;text-decoration:none;">Manage &amp; Edit →</a></div>
     </div>
     <div class="stat-card anim-fade-up anim-delay-2">
         <div class="stat-top"><div class="stat-label">Health Tips</div><div class="stat-icon green">💡</div></div>

@@ -2,11 +2,13 @@
 // DiaCare - Home Dashboard Screen (Redesigned)
 // =============================================================================
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../models/food_item_model.dart';
 import '../../providers/auth_provider.dart';
@@ -39,6 +41,14 @@ class HomeDashboardScreen extends StatefulWidget {
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   static bool _hasShownAdThisLaunch = false;
   bool _isPremium = false;
+  List<String> _dashboardAdImages = [];
+  String _dashboardAdTitle = 'Your Exclusive 2026\nDeal Is Here!';
+  String _dashboardAdSubtitle = 'Claim your benefits now';
+  String _dashboardAdCta = 'Unlock Deal';
+  String _dashboardAdMode = 'image_only';
+  int _currentAdPage = 0;
+  final PageController _adPageController = PageController();
+  Timer? _adAutoSlideTimer;
 
   @override
   void initState() {
@@ -81,6 +91,62 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     context.read<ReminderProvider>().fetchReminders();
     context.read<ThemeProvider>().fetchDailyTip();
     context.read<NotificationProvider>().fetchNotifications();
+    _fetchDashboardAd();
+  }
+
+  @override
+  void dispose() {
+    _adAutoSlideTimer?.cancel();
+    _adPageController.dispose();
+    super.dispose();
+  }
+
+  void _startAdAutoSlide() {
+    _adAutoSlideTimer?.cancel();
+    if (_dashboardAdImages.length < 2) return;
+    _adAutoSlideTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_adPageController.hasClients || _dashboardAdImages.length < 2) return;
+      final nextPage = (_currentAdPage + 1) % _dashboardAdImages.length;
+      _adPageController.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  Future<void> _fetchDashboardAd() async {
+    try {
+      final res = await ApiService().get('api/app/dashboard-ad.php');
+      if (!mounted) return;
+      if (res.success && res.data is Map) {
+        final rawList = res.data['images'];
+        final parsedImages = <String>[];
+        if (rawList is List) {
+          for (final item in rawList) {
+            final u = item?.toString().trim() ?? '';
+            if (u.isNotEmpty) parsedImages.add(u);
+          }
+        }
+        if (parsedImages.isEmpty) {
+          final single = res.data['image_url']?.toString().trim() ?? '';
+          if (single.isNotEmpty) parsedImages.add(single);
+        }
+        final title = res.data['title']?.toString().trim() ?? '';
+        final sub = res.data['subtitle']?.toString().trim() ?? '';
+        final cta = res.data['cta_text']?.toString().trim() ?? '';
+        final mode = res.data['display_mode']?.toString().trim() ?? 'image_only';
+        setState(() {
+          _dashboardAdImages = parsedImages;
+          if (_currentAdPage >= _dashboardAdImages.length) _currentAdPage = 0;
+          if (title.isNotEmpty) _dashboardAdTitle = title;
+          if (sub.isNotEmpty) _dashboardAdSubtitle = sub;
+          if (cta.isNotEmpty) _dashboardAdCta = cta;
+          _dashboardAdMode = mode;
+        });
+        _startAdAutoSlide();
+      }
+    } catch (_) {}
   }
 
   @override
@@ -149,7 +215,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const Text(
                           'Your Trackers',
                           style: TextStyle(
-                            fontSize: 19,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
@@ -299,12 +365,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             ),
           ),
 
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top App Branding + Action Icons Row
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top App Branding + Action Icons Row
                 Row(
                   children: [
                     ClipRRect(
@@ -332,7 +401,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     const Text(
                       AppConstants.appName,
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                         letterSpacing: -0.3,
@@ -391,102 +460,222 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-
-                // Promotional Banner Content Row
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Left Text Column
-                    Expanded(
-                      flex: 6,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Your Exclusive 2026\nDeal Is Here!',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.2,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Claim your benefits now',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          // "Unlock Deal" CTA Button
-                          GestureDetector(
-                            onTap: () => _showExclusiveDealSheet(context),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFDE047), // Golden Yellow
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFFDE047).withValues(alpha: 0.35),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Text(
-                                'Unlock Deal',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          // Carousel Dots Indicator
-                          Row(
-                            children: [
-                              Container(
-                                width: 18,
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Container(
-                                width: 5,
-                                height: 5,
-                                decoration: const BoxDecoration(
-                                  color: Colors.white38,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Right 3D Gift Box
-                    Expanded(
-                      flex: 4,
-                      child: Center(
-                        child: _build3DGiftBox(),
-                      ),
-                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+
+              // Promotional Banner Content Row (Admin Ad Carousel or Default Deal)
+              if (_dashboardAdImages.isNotEmpty)
+                AspectRatio(
+                  aspectRatio: 12 / 5,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PageView.builder(
+                        controller: _adPageController,
+                        itemCount: _dashboardAdImages.length,
+                        onPageChanged: (idx) {
+                          if (mounted) setState(() => _currentAdPage = idx);
+                        },
+                        itemBuilder: (context, idx) {
+                          final imgUrl = _dashboardAdImages[idx];
+                          return GestureDetector(
+                            onTap: () => _showExclusiveDealSheet(context),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  imgUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: const Color(0xFF1E293B),
+                                    alignment: Alignment.center,
+                                    child: const Icon(Icons.image_not_supported_outlined, color: Colors.white54, size: 32),
+                                  ),
+                                ),
+                                if (_dashboardAdMode == 'overlay')
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.centerLeft,
+                                        end: Alignment.centerRight,
+                                        colors: [
+                                          const Color(0xFF0F172A).withValues(alpha: 0.85),
+                                          const Color(0xFF0F172A).withValues(alpha: 0.15),
+                                        ],
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          _dashboardAdTitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _dashboardAdSubtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white.withValues(alpha: 0.8),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFDE047),
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            _dashboardAdCta,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      if (_dashboardAdImages.length > 1)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 10,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(_dashboardAdImages.length, (i) {
+                              final active = i == _currentAdPage;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                width: active ? 18 : 6,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: active ? Colors.white : Colors.white54,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Left Text Column
+                      Expanded(
+                        flex: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Your Exclusive 2026\nDeal Is Here!',
+                              style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.2,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Claim your benefits now',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.white.withValues(alpha: 0.75),
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            // "Unlock Deal" CTA Button
+                            GestureDetector(
+                              onTap: () => _showExclusiveDealSheet(context),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDE047), // Golden Yellow
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFFDE047).withValues(alpha: 0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: const Text(
+                                  'Unlock Deal',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            // Carousel Dots Indicator
+                            Row(
+                              children: [
+                                Container(
+                                  width: 18,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white38,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Right 3D Gift Box
+                      Expanded(
+                        flex: 4,
+                        child: Center(
+                          child: _build3DGiftBox(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -756,7 +945,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                      fontSize: 15,
                     ),
                   ),
                 ),
@@ -768,7 +957,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   Text(
                     'Hello, $patientName 👋',
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF0F172A),
                     ),
@@ -776,7 +965,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   Text(
                     'Profile & Settings',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       color: Colors.grey.shade600,
                     ),
                   ),
@@ -896,7 +1085,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const Text(
                           'Track Food',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
@@ -905,7 +1094,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         Text(
                           'Eat ${NumberFormat('#,###').format(goal)} cal • $totalCals cal consumed',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             color: Colors.grey.shade600,
                             fontWeight: FontWeight.w500,
                           ),
@@ -994,7 +1183,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         child: Text(
                           'Auto Track Calories\nfrom gallery with Snap',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF431407),
                             height: 1.25,
@@ -1018,11 +1207,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 children: [
                   Text(
                     'Protein: $proteinPercent%',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
                   ),
                   Text(
                     'Carb: $carbPercent%',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -1032,11 +1221,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 children: [
                   Text(
                     'Fat: $fatPercent%',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
                   ),
                   Text(
                     'Fibre: $fibrePercent%',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -1103,7 +1292,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const Text(
                           'Track Blood Sugar',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
@@ -1111,7 +1300,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Target: 70–140 mg/dL',
-                          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                          style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                         ),
                       ],
                     ),
@@ -1152,7 +1341,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     Text(
                       reading.readingValue.toStringAsFixed(0),
                       style: TextStyle(
-                        fontSize: 34,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
                         color: reading.statusColor,
                       ),
@@ -1161,7 +1350,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     Text(
                       'mg/dL',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.grey.shade600,
                       ),
@@ -1200,7 +1389,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ] else ...[
                 Text(
                   'No readings logged yet today.',
-                  style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 14),
                 ElevatedButton.icon(
@@ -1284,7 +1473,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const Text(
                           'Medication & Alarms',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
@@ -1292,7 +1481,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Never miss your dose',
-                          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                          style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                         ),
                       ],
                     ),
@@ -1342,7 +1531,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         children: [
                           Text(
                             next.title,
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1350,7 +1539,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             const SizedBox(height: 2),
                             Text(
                               next.dosage!,
-                              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1367,7 +1556,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       child: Text(
                         next.formattedTime,
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.bold,
                           color: AppConstants.primaryTealDark,
                         ),
@@ -1378,7 +1567,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ] else ...[
                 Text(
                   'No upcoming reminders scheduled today.',
-                  style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
               ],
             ],
@@ -1410,7 +1599,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           children: [
             const Text(
               '🍽️ Meal Suggestions',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
             ),
             const Spacer(),
             if (!loading)
