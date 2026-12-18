@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_service.dart';
 import '../../core/constants.dart';
@@ -18,7 +19,9 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   List<DoctorConsultationModel> _doctors = [];
+  List<String> _availableCities = [];
   String _selectedSpecialization = 'All';
+  String _nearMeLocation = '';
 
   static const List<String> _filters = [
     'All',
@@ -34,7 +37,89 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
   @override
   void initState() {
     super.initState();
+    _initLocationAndDoctors();
+  }
+
+  Future<void> _initLocationAndDoctors() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedLoc = prefs.getString('near_me_location') ?? '';
+    if (mounted) {
+      setState(() => _nearMeLocation = savedLoc.trim());
+    }
     _fetchDoctors();
+  }
+
+  Future<void> _saveLocation(String location) async {
+    final clean = location.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('near_me_location', clean);
+    if (mounted) {
+      setState(() => _nearMeLocation = clean);
+    }
+    _fetchDoctors();
+  }
+
+  void _openLocationPicker() {
+    final controller = TextEditingController(text: _nearMeLocation);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Doctors Near Me', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enter your City, Area, or Pincode to view doctors near you:',
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'e.g., Madurai or 625001',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+              onSubmitted: (val) {
+                Navigator.pop(ctx);
+                _saveLocation(val);
+              },
+            ),
+            if (_availableCities.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Available Cities:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _availableCities.map((c) => ActionChip(
+                  label: Text(c, style: const TextStyle(fontSize: 11.5)),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _saveLocation(c);
+                  },
+                )).toList(),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _saveLocation(controller.text);
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -52,6 +137,8 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
     final response = await _api.get(
       '/api/doctor/list.php',
       queryParams: {
+        'near_me': '1',
+        if (_nearMeLocation.isNotEmpty) 'city': _nearMeLocation,
         if (_searchController.text.trim().isNotEmpty) 'q': _searchController.text.trim(),
         if (_selectedSpecialization != 'All') 'specialization': _selectedSpecialization,
       },
@@ -61,10 +148,12 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
 
     if (response.success && response.data != null) {
       final rawList = response.data['doctors'] as List<dynamic>? ?? [];
+      final rawCities = response.data['cities'] as List<dynamic>? ?? [];
       setState(() {
         _doctors = rawList
             .map((e) => DoctorConsultationModel.fromJson(e as Map<String, dynamic>))
             .toList();
+        _availableCities = rawCities.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
         _isLoading = false;
       });
     } else {
@@ -515,6 +604,52 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
               ),
             ),
 
+            // Near Me Location Bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: InkWell(
+                onTap: _openLocationPicker,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: AppConstants.primaryTealLight.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppConstants.primaryTeal.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on_rounded, size: 17, color: AppConstants.primaryTealDark),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _nearMeLocation.isNotEmpty
+                              ? 'Near Me: $_nearMeLocation'
+                              : 'Set your City or Pincode for Near Me doctors',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppConstants.primaryTealDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _nearMeLocation.isNotEmpty ? 'Change' : 'Set',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppConstants.primaryTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
             // Search Bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -600,8 +735,17 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
-                                      'No doctors found matching your filter.',
+                                      _nearMeLocation.isEmpty
+                                          ? 'Set your City or Pincode to see doctors near you.'
+                                          : 'No doctors found near "$_nearMeLocation".',
+                                      textAlign: TextAlign.center,
                                       style: Theme.of(context).textTheme.bodyMedium,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton.icon(
+                                      onPressed: _openLocationPicker,
+                                      icon: const Icon(Icons.location_on_rounded, size: 16),
+                                      label: Text(_nearMeLocation.isEmpty ? 'Set Your Location' : 'Change Location'),
                                     ),
                                   ],
                                 ),
@@ -671,7 +815,7 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                           Flexible(
                             child: Text(
                               doc.name,
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -688,12 +832,14 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                         style: const TextStyle(
                           color: AppConstants.primaryTealDark,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: 12,
                         ),
                       ),
                       Text(
-                        doc.hospitalName,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+                        doc.city.isNotEmpty
+                            ? '${doc.hospitalName} • ${doc.city}${doc.pincode.isNotEmpty ? ' (${doc.pincode})' : ''}'
+                            : doc.hospitalName,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11.5),
                       ),
                     ],
                   ),
@@ -716,7 +862,7 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                       Expanded(
                         child: Text(
                           'Morning: ${doc.formattedMorning}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],
@@ -729,7 +875,7 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                       Expanded(
                         child: Text(
                           'Evening: ${doc.formattedEvening}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],
@@ -742,7 +888,7 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                       Expanded(
                         child: Text(
                           'Days: ${doc.availableDays.join(', ')}',
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: 11.5),
                         ),
                       ),
                     ],
@@ -756,9 +902,17 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () => _openBookingSheet(doc),
-                    style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
-                    icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                    label: const Text('Book Consultation'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(Icons.calendar_month_rounded, size: 16),
+                    label: const Text(
+                      'Book Consultation',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -767,10 +921,11 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppConstants.primaryTealDark,
                     side: const BorderSide(color: AppConstants.primaryTeal),
-                    minimumSize: const Size(92, 44),
+                    minimumSize: const Size(86, 42),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  icon: const Icon(Icons.call_rounded, size: 18),
-                  label: const Text('Call'),
+                  icon: const Icon(Icons.call_rounded, size: 16),
+                  label: const Text('Call', style: TextStyle(fontSize: 12.5)),
                 ),
               ],
             ),

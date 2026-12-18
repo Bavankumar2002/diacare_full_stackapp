@@ -404,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Text(
                   displayName,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
                   ),
@@ -416,7 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(
                     email,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 11.5,
                       color: Colors.grey.shade600,
                       fontWeight: FontWeight.w500,
                     ),
@@ -427,34 +427,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // BMI Status Badge
                 if (bmi > 0)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: bmiBg,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: bmiBorder, width: 1),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.monitor_weight_outlined, size: 13, color: bmiColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              'BMI: $bmi ($bmiCategory)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: bmiColor,
-                              ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: bmiBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: bmiBorder, width: 1),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.monitor_weight_outlined, size: 12, color: bmiColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'BMI: $bmi ($bmiCategory)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: bmiColor,
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -515,14 +513,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(
                         'Medical Profile Overview',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
                         'Key health details and clinical records',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: Color(0xFF64748B),
                         ),
                       ),
@@ -635,7 +633,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? '${profile!.emergencyContactName} (${profile.emergencyContactPhone})'
                               : 'No emergency contact set',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: isDark ? Colors.white : const Color(0xFF1E293B),
                           ),

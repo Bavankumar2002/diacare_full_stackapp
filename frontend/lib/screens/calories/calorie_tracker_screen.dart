@@ -373,7 +373,7 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
                 const Expanded(
                   child: Text(
                     'Daily Calorie Target',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -389,7 +389,7 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
                     child: Text(
                       'Goal: $goal kcal',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF065F46),
                       ),
@@ -419,7 +419,7 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
                       Center(
                         child: Text(
                           '${(percent * 100).toInt()}%',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -433,14 +433,14 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
                       Text(
                         '$totalCals kcal',
                         style: const TextStyle(
-                          fontSize: 26,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF10B981),
                         ),
                       ),
                       Text(
                         '$remaining kcal remaining',
-                        style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                       ),
                       const SizedBox(height: 8),
                       Container(
@@ -452,7 +452,7 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
                         child: Text(
                           'Total Carbs: ${carbs.toStringAsFixed(1)} g',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0369A1),
                           ),
@@ -481,7 +481,7 @@ class _CalorieTrackerScreenState extends State<CalorieTrackerScreen> {
           children: [
             const Text(
               '7-Day Calorie History (kcal)',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 18),
             SizedBox(

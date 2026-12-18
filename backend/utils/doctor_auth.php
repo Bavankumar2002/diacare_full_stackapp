@@ -49,6 +49,8 @@ function formatDoctorRecord(array $row): array {
         'phone'               => $row['phone'],
         'name'                => $row['name'] ?? '',
         'hospital_name'       => $row['hospital_name'] ?? '',
+        'city'                => $row['city'] ?? '',
+        'pincode'             => $row['pincode'] ?? '',
         'specialization'      => $row['specialization'] ?? '',
         'morning_from'        => $row['morning_from'] ?? '',
         'morning_to'          => $row['morning_to'] ?? '',

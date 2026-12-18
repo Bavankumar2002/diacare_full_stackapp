@@ -117,11 +117,11 @@ class _SugarTrackerScreenState extends State<SugarTrackerScreen> {
                 children: [
                   const Text(
                     'Reading History',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                   ),
                   Text(
                     '${readings.length} entries',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                   ),
                 ],
               ),
@@ -239,11 +239,11 @@ class _SugarTrackerScreenState extends State<SugarTrackerScreen> {
       ),
       child: Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: color),
           ),
           Text(unit, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
         ],
@@ -502,12 +502,12 @@ class _SugarTrackerScreenState extends State<SugarTrackerScreen> {
             const SizedBox(height: 12),
             const Text(
               'No readings found',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
               'Tap "+ Add Reading" to record your blood sugar.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
           ],

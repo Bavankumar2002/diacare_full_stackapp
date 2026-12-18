@@ -163,6 +163,8 @@ class DoctorModel {
 
         $name           = admin_sanitize((string)($data['name'] ?? $doc['name'] ?? ''));
         $hospitalName   = admin_sanitize((string)($data['hospital_name'] ?? $doc['hospital_name'] ?? ''));
+        $city           = admin_sanitize((string)($data['city'] ?? $doc['city'] ?? ''));
+        $pincode        = admin_sanitize((string)($data['pincode'] ?? $doc['pincode'] ?? ''));
         $specialization = admin_sanitize((string)($data['specialization'] ?? $doc['specialization'] ?? ''));
         $morningFrom    = admin_sanitize((string)($data['morning_from'] ?? $doc['morning_from'] ?? ''));
         $morningTo      = admin_sanitize((string)($data['morning_to'] ?? $doc['morning_to'] ?? ''));
@@ -172,16 +174,21 @@ class DoctorModel {
         $altPhone       = admin_sanitize((string)($data['alt_phone'] ?? $doc['alt_phone'] ?? ''));
         $noAltPhone     = !empty($data['no_alt_phone']) ? 1 : 0;
 
+        $hasCity = (bool)$pdo->query("SHOW COLUMNS FROM doctors LIKE 'city'")->fetch();
+        if (!$hasCity) {
+            $pdo->exec("ALTER TABLE doctors ADD COLUMN city VARCHAR(100) NULL AFTER hospital_name, ADD COLUMN pincode VARCHAR(15) NULL AFTER city");
+        }
+
         $isComplete = ($name !== '' && $hospitalName !== '' && $specialization !== '') ? 1 : (int)$doc['is_profile_complete'];
 
         $pdo->prepare(
             "UPDATE doctors
-             SET name = ?, hospital_name = ?, specialization = ?,
+             SET name = ?, hospital_name = ?, city = ?, pincode = ?, specialization = ?,
                  morning_from = ?, morning_to = ?, evening_from = ?, evening_to = ?,
                  available_days = ?, alt_phone = ?, no_alt_phone = ?, is_profile_complete = ?
              WHERE id = ?"
         )->execute([
-            $name, $hospitalName, $specialization,
+            $name, $hospitalName, $city, $pincode, $specialization,
             $morningFrom, $morningTo, $eveningFrom, $eveningTo,
             $availableDays, $noAltPhone ? '' : $altPhone, $noAltPhone, $isComplete, $doctorId,
         ]);

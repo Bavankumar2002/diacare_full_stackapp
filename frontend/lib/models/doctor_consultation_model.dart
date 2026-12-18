@@ -4,6 +4,8 @@ class DoctorConsultationModel {
   final String phone;
   final String name;
   final String hospitalName;
+  final String city;
+  final String pincode;
   final String specialization;
   final String morningFrom;
   final String morningTo;
@@ -20,6 +22,8 @@ class DoctorConsultationModel {
     required this.phone,
     required this.name,
     required this.hospitalName,
+    this.city = '',
+    this.pincode = '',
     required this.specialization,
     required this.morningFrom,
     required this.morningTo,
@@ -46,6 +50,8 @@ class DoctorConsultationModel {
       phone: json['phone']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       hospitalName: json['hospital_name']?.toString() ?? '',
+      city: json['city']?.toString() ?? '',
+      pincode: json['pincode']?.toString() ?? '',
       specialization: json['specialization']?.toString() ?? '',
       morningFrom: json['morning_from']?.toString() ?? '',
       morningTo: json['morning_to']?.toString() ?? '',

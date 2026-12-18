@@ -63,7 +63,7 @@ async function loadDoctors(page = 1) {
                         <small style="color:#64748B;">${AdminUI.esc(d.country_code + ' ' + d.phone)}</small>
                         ${d.alt_phone ? `<br><small style="color:#64748B;">Alt: ${AdminUI.esc(d.alt_phone)}</small>` : ''}
                     </td>
-                    <td><strong>${AdminUI.esc(d.hospital_name || '—')}</strong><br><small style="color:#0C828E;">${AdminUI.esc(d.specialization || '—')}</small></td>
+                    <td><strong>${AdminUI.esc(d.hospital_name || '—')}</strong>${d.city ? `<br><small style="color:#64748B;">${AdminUI.esc(d.city)}${d.pincode ? ' - ' + AdminUI.esc(d.pincode) : ''}</small>` : ''}<br><small style="color:#0C828E;">${AdminUI.esc(d.specialization || '—')}</small></td>
                     <td><small>Morning: ${AdminUI.esc(morning)}<br>Evening: ${AdminUI.esc(evening)}<br>Days: ${AdminUI.esc(d.available_days || '—')}</small></td>
                     <td>${AdminUI.statusBadge(d.approval_status)}</td>
                     <td>${AdminUI.statusBadge(active ? 'Active' : 'Inactive')}</td>
@@ -118,6 +118,10 @@ async function editDoctor(id) {
                 <div class="form-row">
                     <div class="form-group"><label>Hospital Name</label><input type="text" name="hospital_name" value="${AdminUI.esc(doc.hospital_name || '')}" required></div>
                     <div class="form-group"><label>Alt Phone</label><input type="text" name="alt_phone" value="${AdminUI.esc(doc.alt_phone || '')}"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>City / Area</label><input type="text" name="city" value="${AdminUI.esc(doc.city || '')}" placeholder="e.g., Madurai"></div>
+                    <div class="form-group"><label>Pincode</label><input type="text" name="pincode" value="${AdminUI.esc(doc.pincode || '')}" placeholder="e.g., 625001"></div>
                 </div>
                 <div class="form-row">
                     <div class="form-group"><label>Morning From</label><input type="text" name="morning_from" value="${AdminUI.esc(doc.morning_from || '')}" placeholder="09:00 AM"></div>
