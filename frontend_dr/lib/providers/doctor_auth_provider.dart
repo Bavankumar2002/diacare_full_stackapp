@@ -25,6 +25,7 @@ class DoctorAuthProvider extends ChangeNotifier {
 
   bool get isAuthenticated => _token != null && _token!.isNotEmpty && _doctor != null;
   bool get isProfileComplete => _doctor?.isProfileComplete ?? false;
+  bool get isApproved => _doctor?.isApproved ?? false;
 
   void clearError() {
     if (_errorMessage != null) {
@@ -178,6 +179,31 @@ class DoctorAuthProvider extends ChangeNotifier {
 
     final response = await _api.post(
       '/api/doctor/upload-photo.php',
+      body: {
+        'photo_base64': base64Encode(bytes),
+        'filename': filename,
+      },
+    );
+
+    if (response.success && response.data != null && response.data['doctor'] != null) {
+      _doctor = DoctorModel.fromJson(response.data['doctor'] as Map<String, dynamic>);
+      await _persistSession();
+      _setLoading(false);
+      return true;
+    }
+
+    _errorMessage = response.message;
+    _setLoading(false);
+    return false;
+  }
+
+  /// Upload doctor ID proof document
+  Future<bool> uploadIdProof(Uint8List bytes, String filename) async {
+    _setLoading(true);
+    _errorMessage = null;
+
+    final response = await _api.post(
+      '/api/doctor/upload-id-proof.php',
       body: {
         'photo_base64': base64Encode(bytes),
         'filename': filename,

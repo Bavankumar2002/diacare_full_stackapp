@@ -40,7 +40,7 @@ try {
         }
 
         sendSuccess('Doctor profile retrieved.', [
-            'doctor' => formatDoctorRecord($doctor),
+            'doctor' => formatDoctorRecord($doctor, $pdo),
         ]);
     }
 
@@ -140,12 +140,24 @@ try {
             ':id'             => $doctorId,
         ]);
 
+        // Ensure newly completed doctor profiles start as pending approval if not yet reviewed
+        try {
+            $pdo->prepare(
+                "INSERT INTO admin_doctor_status (doctor_id, approval_status, is_active)
+                 VALUES (?, 'pending', 1)
+                 ON DUPLICATE KEY UPDATE
+                   approval_status = IF(approval_status = 'approved', 'approved', 'pending')"
+            )->execute([$doctorId]);
+        } catch (Throwable $e) {
+            // admin_doctor_status table may not exist yet
+        }
+
         $fetchStmt = $pdo->prepare("SELECT * FROM doctors WHERE id = :id LIMIT 1");
         $fetchStmt->execute([':id' => $doctorId]);
         $updatedDoctor = $fetchStmt->fetch();
 
         sendSuccess('Doctor profile saved successfully.', [
-            'doctor' => formatDoctorRecord($updatedDoctor),
+            'doctor' => formatDoctorRecord($updatedDoctor, $pdo),
         ]);
     }
 

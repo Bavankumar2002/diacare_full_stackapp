@@ -6,6 +6,7 @@ import '../../core/constants.dart';
 import '../../providers/doctor_auth_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../dashboard/doctor_dashboard_shell.dart';
+import 'doctor_pending_approval_screen.dart';
 import 'doctor_profile_setup_screen.dart';
 
 class DoctorOtpScreen extends StatefulWidget {
@@ -94,9 +95,14 @@ class _DoctorOtpScreenState extends State<DoctorOtpScreen> {
     if (!mounted) return;
 
     if (ok) {
-      if (auth.isProfileComplete) {
+      if (auth.isProfileComplete && auth.isApproved) {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const DoctorDashboardShell()),
+          (_) => false,
+        );
+      } else if (auth.isProfileComplete) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const DoctorPendingApprovalScreen()),
           (_) => false,
         );
       } else {

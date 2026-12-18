@@ -13,6 +13,9 @@ class DoctorModel {
   final String altPhone;
   final bool noAltPhone;
   final String profilePhoto;
+  final String idProofPhoto;
+  final String approvalStatus;
+  final String rejectionReason;
   final bool isProfileComplete;
 
   DoctorModel({
@@ -30,6 +33,9 @@ class DoctorModel {
     required this.altPhone,
     required this.noAltPhone,
     this.profilePhoto = '',
+    this.idProofPhoto = '',
+    this.approvalStatus = 'pending',
+    this.rejectionReason = '',
     required this.isProfileComplete,
   });
 
@@ -57,6 +63,11 @@ class DoctorModel {
       altPhone: json['alt_phone']?.toString() ?? '',
       noAltPhone: json['no_alt_phone'] == true || json['no_alt_phone'] == 1,
       profilePhoto: json['profile_photo']?.toString() ?? '',
+      idProofPhoto: json['id_proof_photo']?.toString() ?? '',
+      approvalStatus: (json['approval_status']?.toString().trim().isNotEmpty == true)
+          ? json['approval_status'].toString().trim()
+          : 'pending',
+      rejectionReason: json['rejection_reason']?.toString() ?? '',
       isProfileComplete: json['is_profile_complete'] == true || json['is_profile_complete'] == 1,
     );
   }
@@ -76,6 +87,9 @@ class DoctorModel {
         'alt_phone': altPhone,
         'no_alt_phone': noAltPhone,
         'profile_photo': profilePhoto,
+        'id_proof_photo': idProofPhoto,
+        'approval_status': approvalStatus,
+        'rejection_reason': rejectionReason,
         'is_profile_complete': isProfileComplete,
       };
 
@@ -93,4 +107,6 @@ class DoctorModel {
 
   String get formattedAltContact =>
       noAltPhone || altPhone.isEmpty ? 'Not provided' : '$countryCode $altPhone';
+
+  bool get isApproved => approvalStatus == 'approved';
 }

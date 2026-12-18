@@ -39,9 +39,30 @@ function normalizeDoctorPhone(string $rawPhone): string {
 /**
  * Format doctor row for JSON API response.
  */
-function formatDoctorRecord(array $row): array {
+function formatDoctorRecord(array $row, ?PDO $pdo = null): array {
     $daysRaw = trim((string)($row['available_days'] ?? ''));
     $daysList = $daysRaw !== '' ? array_values(array_filter(array_map('trim', explode(',', $daysRaw)))) : [];
+
+    $approvalStatus = $row['approval_status'] ?? null;
+    $rejectionReason = $row['rejection_reason'] ?? null;
+
+    if ($approvalStatus === null && $pdo !== null && isset($row['id'])) {
+        try {
+            $st = $pdo->prepare("SELECT approval_status, rejection_reason FROM admin_doctor_status WHERE doctor_id = ? LIMIT 1");
+            $st->execute([(int)$row['id']]);
+            $ads = $st->fetch();
+            if ($ads) {
+                $approvalStatus = $ads['approval_status'] ?? 'pending';
+                $rejectionReason = $ads['rejection_reason'] ?? null;
+            }
+        } catch (Throwable $e) {
+            // admin_doctor_status table may not exist yet
+        }
+    }
+
+    if ($approvalStatus === null) {
+        $approvalStatus = 'pending';
+    }
 
     return [
         'id'                  => (int)$row['id'],
@@ -60,6 +81,9 @@ function formatDoctorRecord(array $row): array {
         'alt_phone'           => $row['alt_phone'] ?? '',
         'no_alt_phone'        => (bool)$row['no_alt_phone'],
         'profile_photo'       => $row['profile_photo'] ?? '',
+        'id_proof_photo'      => $row['id_proof_photo'] ?? '',
+        'approval_status'     => (string)$approvalStatus,
+        'rejection_reason'    => $rejectionReason ? (string)$rejectionReason : '',
         'is_profile_complete' => (bool)$row['is_profile_complete'],
         'created_at'          => $row['created_at'] ?? null,
         'updated_at'          => $row['updated_at'] ?? null,

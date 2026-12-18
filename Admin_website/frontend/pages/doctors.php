@@ -65,7 +65,7 @@ async function loadDoctors(page = 1) {
                     </td>
                     <td><strong>${AdminUI.esc(d.hospital_name || '—')}</strong>${d.city ? `<br><small style="color:#64748B;">${AdminUI.esc(d.city)}${d.pincode ? ' - ' + AdminUI.esc(d.pincode) : ''}</small>` : ''}<br><small style="color:#0C828E;">${AdminUI.esc(d.specialization || '—')}</small></td>
                     <td><small>Morning: ${AdminUI.esc(morning)}<br>Evening: ${AdminUI.esc(evening)}<br>Days: ${AdminUI.esc(d.available_days || '—')}</small></td>
-                    <td>${AdminUI.statusBadge(d.approval_status)}</td>
+                    <td>${AdminUI.statusBadge(d.approval_status)}${d.id_proof_photo ? `<br><small style="color:#10B981;font-weight:600;">ID Proof ✓</small>` : `<br><small style="color:#F59E0B;">No ID Proof</small>`}</td>
                     <td>${AdminUI.statusBadge(active ? 'Active' : 'Inactive')}</td>
                     <td>
                         <div class="table-actions">
@@ -92,6 +92,10 @@ async function viewDoctor(id) {
         const d = await AdminUI.api(`doctors.php?id=${id}`);
         const doc = d.doctor;
         const hist = d.consultations.map(a => `<li>${AdminUI.esc(a.appointment_date)} (${AdminUI.esc(a.appointment_time)}) — ${AdminUI.esc(a.customer_name)} [${AdminUI.esc(a.status)}]</li>`).join('') || '<li>No consultation history yet</li>';
+        const backendRoot = (window.ADMIN_BASE_PATH || '/diacare_full_stack/Admin_website').replace(/\/Admin_website\/?$/, '') + '/backend/';
+        const idProofHtml = doc.id_proof_photo
+            ? `<div style="margin-top:6px;"><a href="${AdminUI.esc(backendRoot + doc.id_proof_photo)}" target="_blank" style="display:inline-block;"><img src="${AdminUI.esc(backendRoot + doc.id_proof_photo)}" alt="Doctor ID Proof" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);object-fit:contain;"></a><br><small style="color:#64748B;">Click image to open full size</small></div>`
+            : `<div style="color:#F59E0B;font-size:13px;margin-top:4px;">No ID proof uploaded yet.</div>`;
         AdminUI.openModal(`Doctor: ${doc.name || doc.phone}`, `
             <div style="display:grid;gap:10px;">
                 <div><strong>Phone:</strong> ${AdminUI.esc(doc.country_code + ' ' + doc.phone)} | <strong>Alt Phone:</strong> ${AdminUI.esc(doc.alt_phone || 'None')}</div>
@@ -99,8 +103,13 @@ async function viewDoctor(id) {
                 <div><strong>Morning:</strong> ${AdminUI.esc(doc.morning_from || '—')} to ${AdminUI.esc(doc.morning_to || '—')} | <strong>Evening:</strong> ${AdminUI.esc(doc.evening_from || '—')} to ${AdminUI.esc(doc.evening_to || '—')}</div>
                 <div><strong>Available Days:</strong> ${AdminUI.esc(doc.available_days || '—')}</div>
                 <div><strong>Approval:</strong> ${AdminUI.statusBadge(doc.approval_status)} | <strong>Active:</strong> ${AdminUI.statusBadge(Number(doc.is_active) === 1 ? 'Active' : 'Inactive')}</div>
+                <div><strong>Doctor ID Proof:</strong>${idProofHtml}</div>
                 <div><strong>Consultation History:</strong><ul style="margin-left:18px;margin-top:4px;">${hist}</ul></div>
             </div>
+        `, `
+            <button class="btn btn-secondary" onclick="AdminUI.closeModal()">Close</button>
+            ${doc.approval_status !== 'approved' ? `<button class="btn btn-success" onclick="AdminUI.closeModal();setDocApproval(${doc.id}, 'approve')">Approve Doctor</button>` : ''}
+            ${doc.approval_status !== 'rejected' ? `<button class="btn btn-danger" onclick="AdminUI.closeModal();setDocApproval(${doc.id}, 'reject')">Reject</button>` : ''}
         `);
     } catch (err) { AdminUI.toast(err.message, true); }
 }

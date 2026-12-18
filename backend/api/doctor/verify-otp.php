@@ -84,7 +84,7 @@ try {
         $doctor = $docStmt->fetch();
     }
 
-    $formattedDoctor = formatDoctorRecord($doctor);
+    $formattedDoctor = formatDoctorRecord($doctor, $pdo);
 
     $token = JWT::encode([
         'doctor_id' => (int)$doctor['id'],

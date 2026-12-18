@@ -6,6 +6,7 @@ import 'core/theme.dart';
 import 'providers/doctor_auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/doctor_login_screen.dart';
+import 'screens/auth/doctor_pending_approval_screen.dart';
 import 'screens/auth/doctor_profile_setup_screen.dart';
 import 'screens/dashboard/doctor_dashboard_shell.dart';
 import 'screens/onboarding/doctor_splash_screen.dart';
@@ -69,6 +70,10 @@ class DoctorAuthGate extends StatelessWidget {
 
     if (!auth.isProfileComplete) {
       return const DoctorProfileSetupScreen(isInitialSetup: true);
+    }
+
+    if (!auth.isApproved) {
+      return const DoctorPendingApprovalScreen();
     }
 
     return const DoctorDashboardShell();

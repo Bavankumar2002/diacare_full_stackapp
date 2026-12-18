@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../providers/doctor_auth_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/doctor_avatar.dart';
 import '../dashboard/doctor_dashboard_shell.dart';
+import 'doctor_pending_approval_screen.dart';
 
 class DoctorProfileSetupScreen extends StatefulWidget {
   final bool isInitialSetup;
@@ -32,6 +34,8 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
 
   Uint8List? _localPhotoBytes;
   bool _isUploadingPhoto = false;
+  Uint8List? _localIdProofBytes;
+  bool _isUploadingIdProof = false;
   String? _selectedSpecialization;
   String _morningFrom = '09:00 AM';
   String _morningTo = '01:00 PM';
@@ -162,6 +166,93 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     }
   }
 
+  Future<void> _pickAndUploadIdProof(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1400,
+        maxHeight: 1400,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _localIdProofBytes = bytes;
+        _isUploadingIdProof = true;
+      });
+
+      final auth = context.read<DoctorAuthProvider>();
+      final ok = await auth.uploadIdProof(bytes, picked.name);
+      if (!mounted) return;
+
+      setState(() => _isUploadingIdProof = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Doctor ID proof uploaded successfully!'
+                : (auth.errorMessage ?? 'Failed to upload ID proof.'),
+          ),
+          backgroundColor:
+              ok ? DoctorConstants.statusNormal : DoctorConstants.statusDanger,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isUploadingIdProof = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to pick ID proof image.'),
+          backgroundColor: DoctorConstants.statusDanger,
+        ),
+      );
+    }
+  }
+
+  void _showIdProofSourceSheet() {
+    if (_isUploadingIdProof) return;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Upload Doctor ID Proof',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadIdProof(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Take a Photo'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadIdProof(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showPhotoSourceSheet() {
     if (_isUploadingPhoto) return;
     showModalBottomSheet(
@@ -240,6 +331,18 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
         : _selectedSpecialization!;
 
     final auth = context.read<DoctorAuthProvider>();
+    final hasIdProof = _localIdProofBytes != null ||
+        (auth.doctor?.idProofPhoto.trim().isNotEmpty ?? false);
+    if (widget.isInitialSetup && !hasIdProof) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please upload your Doctor ID Proof for admin verification.'),
+          backgroundColor: DoctorConstants.statusWarning,
+        ),
+      );
+      return;
+    }
+
     final ok = await auth.saveProfile(
       name: _nameController.text,
       hospitalName: _hospitalController.text,
@@ -264,7 +367,11 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
       );
       if (widget.isInitialSetup) {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const DoctorDashboardShell()),
+          MaterialPageRoute(
+            builder: (_) => auth.isApproved
+                ? const DoctorDashboardShell()
+                : const DoctorPendingApprovalScreen(),
+          ),
           (_) => false,
         );
       } else {
@@ -423,6 +530,85 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
                                               false))
                                       ? 'Change Profile Photo'
                                       : 'Upload Profile Photo',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        // Doctor ID Proof Upload Card
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: (_localIdProofBytes != null ||
+                                      (auth.doctor?.idProofPhoto.trim().isNotEmpty ?? false))
+                                  ? DoctorConstants.statusNormal.withValues(alpha: 0.5)
+                                  : Colors.grey.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.badge_outlined, size: 20, color: DoctorConstants.primaryTeal),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      'Doctor ID Proof * (Medical Reg / ID Card)',
+                                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                    ),
+                                  ),
+                                  if (_localIdProofBytes != null ||
+                                      (auth.doctor?.idProofPhoto.trim().isNotEmpty ?? false))
+                                    const Icon(Icons.check_circle_rounded, color: DoctorConstants.statusNormal, size: 18),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              if (_localIdProofBytes != null)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.memory(
+                                    _localIdProofBytes!,
+                                    height: 130,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                  ),
+                                )
+                              else if (auth.doctor?.idProofPhoto.trim().isNotEmpty ?? false)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(
+                                    '${DoctorApiService().baseUrl.replaceAll(RegExp(r'/+$'), '')}/${auth.doctor!.idProofPhoto.trim()}',
+                                    height: 130,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: _isUploadingIdProof ? null : _showIdProofSourceSheet,
+                                  icon: _isUploadingIdProof
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : const Icon(Icons.upload_file_rounded, size: 18),
+                                  label: Text(
+                                    _isUploadingIdProof
+                                        ? 'Uploading ID Proof...'
+                                        : ((_localIdProofBytes != null ||
+                                                (auth.doctor?.idProofPhoto.trim().isNotEmpty ?? false))
+                                            ? 'Change Doctor ID Proof'
+                                            : 'Upload Doctor ID Proof'),
+                                  ),
                                 ),
                               ),
                             ],
