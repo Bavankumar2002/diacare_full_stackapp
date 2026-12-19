@@ -13,6 +13,7 @@ USE `diacare_db`;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Drop existing tables to ensure clean schema migration
+DROP TABLE IF EXISTS `payments`;
 DROP TABLE IF EXISTS `meals`;
 DROP TABLE IF EXISTS `sugar_readings`;
 DROP TABLE IF EXISTS `reminders`;
@@ -32,6 +33,9 @@ CREATE TABLE IF NOT EXISTS `users` (
     `name` VARCHAR(100) NOT NULL,
     `email` VARCHAR(150) NOT NULL UNIQUE,
     `phone` VARCHAR(25) NOT NULL UNIQUE,
+    `is_premium` TINYINT(1) NOT NULL DEFAULT 0,
+    `subscription_plan` VARCHAR(50) NOT NULL DEFAULT 'free',
+    `premium_until` DATETIME NULL DEFAULT NULL,
     `password_hash` VARCHAR(255) NOT NULL,
     `reset_token` VARCHAR(100) NULL DEFAULT NULL,
     `reset_token_expiry` DATETIME NULL DEFAULT NULL,
@@ -39,6 +43,26 @@ CREATE TABLE IF NOT EXISTS `users` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX `idx_users_email` (`email`),
     INDEX `idx_users_phone` (`phone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Table: payments
+-- Razorpay subscription order and payment verification records
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `payments` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `razorpay_order_id` VARCHAR(100) NOT NULL UNIQUE,
+    `razorpay_payment_id` VARCHAR(100) NULL DEFAULT NULL,
+    `razorpay_signature` VARCHAR(255) NULL DEFAULT NULL,
+    `amount_paise` INT NOT NULL,
+    `currency` VARCHAR(10) NOT NULL DEFAULT 'INR',
+    `plan` VARCHAR(50) NOT NULL DEFAULT 'premium',
+    `status` ENUM('created', 'paid', 'failed') NOT NULL DEFAULT 'created',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_payments_user` (`user_id`),
+    CONSTRAINT `fk_payments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------

@@ -63,6 +63,7 @@ class AuthProvider with ChangeNotifier {
         if (res.data['user'] != null) {
           _user = UserModel.fromJson(res.data['user']);
           await prefs.setString(AppConstants.keyUserData, jsonEncode(_user!.toJson()));
+          await prefs.setString('user_subscription_plan', _user!.isPremium ? 'premium' : 'free');
         }
         _isLoading = false;
         notifyListeners();
@@ -135,6 +136,7 @@ class AuthProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(AppConstants.keyJwtToken, _token!);
       await prefs.setString(AppConstants.keyUserData, jsonEncode(_user!.toJson()));
+      await prefs.setString('user_subscription_plan', _user!.isPremium ? 'premium' : 'free');
 
       notifyListeners();
       return true;
@@ -215,6 +217,7 @@ class AuthProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(AppConstants.keyJwtToken, _token!);
       await prefs.setString(AppConstants.keyUserData, jsonEncode(_user!.toJson()));
+      await prefs.setString('user_subscription_plan', _user!.isPremium ? 'premium' : 'free');
 
       notifyListeners();
       return true;
@@ -339,6 +342,7 @@ class AuthProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConstants.keyJwtToken);
     await prefs.remove(AppConstants.keyUserData);
+    await prefs.remove('user_subscription_plan');
 
     _api.setToken(null);
     notifyListeners();

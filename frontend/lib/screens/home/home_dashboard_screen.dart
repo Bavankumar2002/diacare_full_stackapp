@@ -61,7 +61,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Future<void> _loadSubscriptionPlan() async {
-    await context.read<ThemeProvider>().refreshSubscriptionPlan();
+    await context.read<ThemeProvider>().syncSubscriptionFromServer();
     if (mounted) {
       setState(() => _isPremium = context.read<ThemeProvider>().isPremium);
     }

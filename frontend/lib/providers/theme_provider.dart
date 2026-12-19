@@ -39,6 +39,17 @@ class ThemeProvider with ChangeNotifier {
     }
   }
 
+  Future<void> syncSubscriptionFromServer() async {
+    final res = await _api.get('api/subscription/status.php');
+    if (res.success && res.data != null) {
+      final isPrem = res.data['is_premium'] == true ||
+          res.data['subscription_plan']?.toString() == 'premium';
+      await setSubscriptionPlan(isPrem ? 'premium' : 'free');
+    } else {
+      await refreshSubscriptionPlan();
+    }
+  }
+
   Future<void> setSubscriptionPlan(String plan) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_subscription_plan', plan);

@@ -4,6 +4,7 @@
 // =============================================================================
 
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../config/razorpay.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../utils/jwt.php';
 
@@ -49,17 +50,24 @@ try {
         'name'    => $user['name']
     ];
     $token = JWT::encode($tokenPayload);
+    $subscription = getUserSubscriptionState($pdo, (int)$user['id']);
 
     sendSuccess('Login successful. Welcome back!', [
-        'token'       => $token,
-        'user'        => [
-            'id'    => (int)$user['id'],
-            'name'  => $user['name'],
-            'email' => $user['email'],
-            'phone' => $user['phone']
+        'token'             => $token,
+        'is_premium'        => $subscription['is_premium'],
+        'subscription_plan' => $subscription['subscription_plan'],
+        'premium_until'     => $subscription['premium_until'],
+        'user'              => [
+            'id'                => (int)$user['id'],
+            'name'              => $user['name'],
+            'email'             => $user['email'],
+            'phone'             => $user['phone'],
+            'is_premium'        => $subscription['is_premium'],
+            'subscription_plan' => $subscription['subscription_plan'],
+            'premium_until'     => $subscription['premium_until'],
         ],
-        'has_profile' => ($profile !== false),
-        'profile'     => $profile ? $profile : null
+        'has_profile'       => ($profile !== false),
+        'profile'           => $profile ? $profile : null
     ]);
 
 } catch (Exception $e) {

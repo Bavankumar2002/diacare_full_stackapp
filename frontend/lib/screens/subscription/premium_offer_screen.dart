@@ -4,9 +4,13 @@
 // =============================================================================
 
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+import '../../core/api_service.dart';
 import '../../core/constants.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../auth/otp_verification_screen.dart';
 
@@ -34,10 +38,18 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
   int _secondsLeft = (5 * 86400) + (1 * 3600) + (49 * 60) + 43;
   Timer? _countdownTimer;
 
+  late final Razorpay _razorpay;
+  bool _isProcessingPayment = false;
+  String? _activeOrderId;
+
   @override
   void initState() {
     super.initState();
     _startTimer();
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
   }
 
   void _startTimer() {
@@ -55,6 +67,7 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _razorpay.clear();
     super.dispose();
   }
 
@@ -64,13 +77,163 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
   String get _minsStr => ((_secondsLeft % 3600) ~/ 60).toString().padLeft(2, '0');
   String get _secsStr => (_secondsLeft % 60).toString().padLeft(2, '0');
 
-  Future<void> _handleProceed() async {
-    await context.read<ThemeProvider>().setSubscriptionPlan(_selectedPlan);
+  void _showSnack(String message, {Color backgroundColor = AppConstants.statusDanger}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: backgroundColor,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    if (!mounted) return;
+    setState(() => _isProcessingPayment = true);
+
+    final orderId = (response.orderId != null && response.orderId!.isNotEmpty)
+        ? response.orderId!
+        : (_activeOrderId ?? '');
+    final paymentId = response.paymentId ?? '';
+    final signature = response.signature ?? '';
+
+    final verifyRes = await ApiService().post(
+      'api/subscription/verify-payment.php',
+      body: {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+      },
+    );
+
+    if (!mounted) return;
+    setState(() => _isProcessingPayment = false);
+
+    if (verifyRes.success) {
+      await context.read<ThemeProvider>().setSubscriptionPlan('premium');
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment successful! DiaCare Plus Premium is now unlocked.'),
+          backgroundColor: AppConstants.primaryTeal,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } else {
+      _showSnack(
+        verifyRes.message.isNotEmpty
+            ? verifyRes.message
+            : 'Payment verification failed. Please contact support.',
+      );
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (!mounted) return;
+    setState(() => _isProcessingPayment = false);
+    final msg = (response.message != null && response.message!.trim().isNotEmpty)
+        ? response.message!
+        : 'Payment cancelled or failed.';
+    _showSnack('Payment failed: $msg');
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (!mounted) return;
+    setState(() => _isProcessingPayment = false);
+    _showSnack(
+      'External wallet selected: ${response.walletName ?? ''}',
+      backgroundColor: AppConstants.primaryTeal,
+    );
+  }
+
+  Future<void> _startRazorpayCheckout() async {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      _showSnack('Razorpay checkout is supported on Android and iOS devices.');
+      return;
+    }
+
+    setState(() => _isProcessingPayment = true);
+
+    final orderRes = await ApiService().post(
+      'api/subscription/create-order.php',
+      body: {'plan': 'premium'},
+    );
 
     if (!mounted) return;
 
+    if (!orderRes.success || orderRes.data == null) {
+      setState(() => _isProcessingPayment = false);
+      _showSnack(
+        orderRes.message.isNotEmpty
+            ? orderRes.message
+            : 'Unable to start payment. Please try again.',
+      );
+      return;
+    }
+
+    final data = orderRes.data as Map<String, dynamic>;
+    final keyId = data['key_id']?.toString() ?? '';
+    final orderId = data['order_id']?.toString() ?? '';
+    final amount = data['amount'] ?? 15000;
+    final currency = data['currency']?.toString() ?? 'INR';
+    final prefillMap = (data['prefill'] is Map)
+        ? Map<String, dynamic>.from(data['prefill'] as Map)
+        : <String, dynamic>{};
+
+    if (keyId.isEmpty || orderId.isEmpty) {
+      setState(() => _isProcessingPayment = false);
+      _showSnack('Invalid Razorpay order response from server.');
+      return;
+    }
+
+    _activeOrderId = orderId;
+    final user = context.read<AuthProvider>().user;
+
+    final options = {
+      'key': keyId,
+      'amount': amount,
+      'currency': currency,
+      'name': data['name']?.toString() ?? 'DiaCare Plus',
+      'description': data['description']?.toString() ?? 'Monthly Premium Subscription',
+      'order_id': orderId,
+      'prefill': {
+        'contact': (prefillMap['contact']?.toString().isNotEmpty == true)
+            ? prefillMap['contact'].toString()
+            : (user?.phone ?? ''),
+        'email': (prefillMap['email']?.toString().isNotEmpty == true)
+            ? prefillMap['email'].toString()
+            : (user?.email ?? ''),
+      },
+      'theme': {
+        'color': '#881337',
+      },
+    };
+
+    try {
+      _razorpay.open(options);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isProcessingPayment = false);
+        _showSnack('Failed to open Razorpay checkout: $e');
+      }
+    }
+  }
+
+  Future<void> _handleProceed() async {
+    if (_isProcessingPayment) return;
+
+    if (_selectedPlan == 'free') {
+      await _handleDismissOrContinueFree();
+      return;
+    }
+
     if (widget.isRegistrationFlow && widget.phone != null) {
-      // First-time flow: go from Cost Page to OTP Verification Page
+      // Registration flow: verify OTP first so user is authenticated before payment
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
@@ -88,19 +251,10 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
           transitionDuration: const Duration(milliseconds: 350),
         ),
       );
-    } else {
-      // Ad mode or in-app modal: dismiss and apply
-      Navigator.of(context).pop();
-      if (_selectedPlan == 'premium') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🎉 DiaCare Plus 50% Festive Offer Activated!'),
-            backgroundColor: AppConstants.primaryTeal,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
+      return;
     }
+
+    await _startRazorpayCheckout();
   }
 
   Future<void> _handleDismissOrContinueFree() async {
@@ -539,7 +693,7 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
 
                       // 11. Big Pill CTA Button (Matching Screenshot)
                       GestureDetector(
-                        onTap: _handleProceed,
+                        onTap: _isProcessingPayment ? null : _handleProceed,
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
@@ -563,17 +717,27 @@ class _PremiumOfferScreenState extends State<PremiumOfferScreen> {
                                   color: Color(0xFFFBE4E7),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: Color(0xFF1E1114),
-                                  size: 20,
-                                ),
+                                child: _isProcessingPayment
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Color(0xFF1E1114),
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: Color(0xFF1E1114),
+                                        size: 20,
+                                      ),
                               ),
                               Expanded(
                                 child: Text(
-                                  _selectedPlan == 'premium'
-                                      ? 'SUBSCRIBE @ ₹150'
-                                      : 'CONTINUE WITH FREE',
+                                  _isProcessingPayment
+                                      ? 'PROCESSING PAYMENT...'
+                                      : (_selectedPlan == 'premium'
+                                          ? 'PAY ₹150 WITH RAZORPAY'
+                                          : 'CONTINUE WITH FREE'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Colors.white,

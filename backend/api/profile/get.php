@@ -4,6 +4,7 @@
 // =============================================================================
 
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../config/razorpay.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../utils/jwt.php';
 
@@ -35,15 +36,22 @@ try {
     }
 
     $hasProfile = !empty($result['profile_id']);
+    $subscription = getUserSubscriptionState($pdo, (int)$userId);
 
     sendSuccess('Profile retrieved successfully.', [
-        'has_profile' => $hasProfile,
-        'profile'     => $hasProfile ? $result : null,
-        'user'        => [
-            'id'    => $result['user_id'],
-            'name'  => $result['account_name'],
-            'email' => $result['email'],
-            'phone' => $result['phone']
+        'has_profile'       => $hasProfile,
+        'profile'           => $hasProfile ? $result : null,
+        'is_premium'        => $subscription['is_premium'],
+        'subscription_plan' => $subscription['subscription_plan'],
+        'premium_until'     => $subscription['premium_until'],
+        'user'              => [
+            'id'                => $result['user_id'],
+            'name'              => $result['account_name'],
+            'email'             => $result['email'],
+            'phone'             => $result['phone'],
+            'is_premium'        => $subscription['is_premium'],
+            'subscription_plan' => $subscription['subscription_plan'],
+            'premium_until'     => $subscription['premium_until'],
         ]
     ]);
 
