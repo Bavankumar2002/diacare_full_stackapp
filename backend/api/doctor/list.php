@@ -18,6 +18,7 @@ $nearMe         = isset($_GET['near_me']) && in_array(strtolower((string)$_GET['
 
 try {
     $pdo = Database::getConnection();
+    ensureConsultationScheduleSchema($pdo);
 
     // Ensure location columns exist on doctors table
     $hasCity = (bool)$pdo->query("SHOW COLUMNS FROM doctors LIKE 'city'")->fetch();
@@ -43,8 +44,24 @@ try {
         ]);
     }
 
-    $sql = "SELECT * FROM doctors WHERE is_profile_complete = 1";
-    $params = [];
+    $nowDateTime = date('Y-m-d H:i:s');
+    $sql = "SELECT * FROM doctors WHERE is_profile_complete = 1
+        AND NOT EXISTS (
+            SELECT 1
+            FROM consultation_requests cr
+            WHERE cr.doctor_id = doctors.id
+              AND cr.status = 'Accepted'
+              AND COALESCE(cr.visit_status, 'Scheduled') = 'Scheduled'
+              AND cr.scheduled_date IS NOT NULL
+              AND cr.scheduled_start_time IS NOT NULL
+              AND cr.scheduled_end_time IS NOT NULL
+              AND :now_dt_start >= TIMESTAMP(cr.scheduled_date, cr.scheduled_start_time)
+              AND :now_dt_end <= TIMESTAMP(cr.scheduled_date, cr.scheduled_end_time)
+        )";
+    $params = [
+        ':now_dt_start' => $nowDateTime,
+        ':now_dt_end'   => $nowDateTime,
+    ];
 
     if ($city !== '') {
         $locLike = '%' . strtolower($city) . '%';

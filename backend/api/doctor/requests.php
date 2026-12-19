@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 try {
     $pdo = Database::getConnection();
+    ensureConsultationScheduleSchema($pdo);
 
     $stmt = $pdo->prepare("
         SELECT
@@ -27,6 +28,9 @@ try {
             cr.urgency,
             cr.status,
             cr.doctor_notes,
+            cr.scheduled_date,
+            cr.scheduled_start_time,
+            cr.scheduled_end_time,
             cr.created_at,
             cr.updated_at,
             COALESCE(NULLIF(p.full_name, ''), u.name) AS patient_name,
@@ -57,10 +61,18 @@ try {
             'symptoms'       => $row['symptoms'] ?? '',
             'requested_slot' => $row['requested_slot'] ?? '',
             'urgency'        => $row['urgency'] ?? 'Normal',
-            'status'         => $row['status'] ?? 'Pending',
-            'doctor_notes'   => $row['doctor_notes'] ?? '',
-            'created_at'     => $row['created_at'],
-            'updated_at'     => $row['updated_at'],
+            'status'               => $row['status'] ?? 'Pending',
+            'doctor_notes'         => $row['doctor_notes'] ?? '',
+            'scheduled_date'       => $row['scheduled_date'] ?? '',
+            'scheduled_start_time' => $row['scheduled_start_time'] ?? '',
+            'scheduled_end_time'   => $row['scheduled_end_time'] ?? '',
+            'scheduled_label'      => formatScheduleLabel(
+                $row['scheduled_date'] ?? null,
+                $row['scheduled_start_time'] ?? null,
+                $row['scheduled_end_time'] ?? null
+            ),
+            'created_at'           => $row['created_at'],
+            'updated_at'           => $row['updated_at'],
         ];
     }, $rows);
 

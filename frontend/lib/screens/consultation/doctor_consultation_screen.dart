@@ -505,6 +505,40 @@ class _DoctorConsultationScreenState extends State<DoctorConsultationScreen> {
                                           'Slot: ${item['requested_slot'] ?? ''}',
                                           style: const TextStyle(fontSize: 13),
                                         ),
+                                        if ((item['scheduled_label']?.toString() ?? '').isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppConstants.primaryTealLight,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.event_available_rounded,
+                                                  size: 15,
+                                                  color: AppConstants.primaryTealDark,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Scheduled: ${item['scheduled_label']}',
+                                                    style: const TextStyle(
+                                                      color: AppConstants.primaryTealDark,
+                                                      fontWeight: FontWeight.w600,
+                                                      fontSize: 12.5,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                         const SizedBox(height: 4),
                                         Text(
                                           item['symptoms']?.toString() ?? '',

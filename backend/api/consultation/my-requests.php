@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../utils/jwt.php';
+require_once __DIR__ . '/../../utils/doctor_auth.php';
 
 $auth = requireAuth();
 $userId = (int)$auth['user_id'];
@@ -16,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 try {
     $pdo = Database::getConnection();
+    ensureConsultationScheduleSchema($pdo);
 
     $stmt = $pdo->prepare("
         SELECT
@@ -47,6 +49,14 @@ try {
             'urgency'               => $row['urgency'],
             'status'                => $row['status'],
             'doctor_notes'          => $row['doctor_notes'] ?? '',
+            'scheduled_date'        => $row['scheduled_date'] ?? '',
+            'scheduled_start_time'  => $row['scheduled_start_time'] ?? '',
+            'scheduled_end_time'    => $row['scheduled_end_time'] ?? '',
+            'scheduled_label'       => formatScheduleLabel(
+                $row['scheduled_date'] ?? null,
+                $row['scheduled_start_time'] ?? null,
+                $row['scheduled_end_time'] ?? null
+            ),
             'created_at'            => $row['created_at'],
             'updated_at'            => $row['updated_at'],
         ];

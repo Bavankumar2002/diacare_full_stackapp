@@ -8,6 +8,10 @@ class PatientRequestItem {
   final String requestedSlot;
   final String urgency;
   final String createdAt;
+  final String scheduledDate;
+  final String scheduledStartTime;
+  final String scheduledEndTime;
+  final String scheduledLabel;
   String status; // Pending, Accepted, Declined
 
   PatientRequestItem({
@@ -20,6 +24,10 @@ class PatientRequestItem {
     required this.requestedSlot,
     required this.urgency,
     this.createdAt = '',
+    this.scheduledDate = '',
+    this.scheduledStartTime = '',
+    this.scheduledEndTime = '',
+    this.scheduledLabel = '',
     this.status = 'Pending',
   });
 
@@ -38,6 +46,10 @@ class PatientRequestItem {
       requestedSlot: json['requested_slot']?.toString() ?? '',
       urgency: json['urgency']?.toString() ?? 'Normal',
       createdAt: json['created_at']?.toString() ?? '',
+      scheduledDate: json['scheduled_date']?.toString() ?? '',
+      scheduledStartTime: json['scheduled_start_time']?.toString() ?? '',
+      scheduledEndTime: json['scheduled_end_time']?.toString() ?? '',
+      scheduledLabel: json['scheduled_label']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Pending',
     );
   }
@@ -52,6 +64,7 @@ class AppointmentItem {
   final String dateLabel;
   final String visitType; // In-Person, Video
   final String chiefComplaint;
+  final String scheduledLabel;
   String status; // Scheduled, Completed, Cancelled
 
   AppointmentItem({
@@ -63,6 +76,7 @@ class AppointmentItem {
     required this.dateLabel,
     required this.visitType,
     required this.chiefComplaint,
+    this.scheduledLabel = '',
     this.status = 'Scheduled',
   });
 
@@ -78,6 +92,7 @@ class AppointmentItem {
       dateLabel: json['date_label']?.toString() ?? 'Scheduled',
       visitType: json['visit_type']?.toString() ?? 'In-Person',
       chiefComplaint: json['chief_complaint']?.toString() ?? '',
+      scheduledLabel: json['scheduled_label']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Scheduled',
     );
   }

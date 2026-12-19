@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_service.dart';
 import '../../core/constants.dart';
 import '../../models/consultation_models.dart';
@@ -2289,7 +2291,13 @@ class ConsultationScheduleSection extends StatelessWidget {
 
 class PatientRequestsSection extends StatelessWidget {
   final List<PatientRequestItem> requests;
-  final void Function(String id, String status) onUpdateStatus;
+  final void Function(
+    String id,
+    String status, {
+    String? scheduledDate,
+    String? scheduledStartTime,
+    String? scheduledEndTime,
+  }) onUpdateStatus;
   final bool isLoading;
   final String? errorMessage;
   final Future<void> Function()? onRefresh;
@@ -2486,6 +2494,33 @@ class PatientRequestsSection extends StatelessWidget {
                               color: DoctorConstants.statusDanger,
                             ),
                           DoctorStatusChip(label: req.status, color: statusColor),
+                          if (req.status == 'Accepted' && req.scheduledLabel.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: DoctorConstants.primaryTealLight,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    size: 13.5,
+                                    color: DoctorConstants.primaryTealDark,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    req.scheduledLabel,
+                                    style: const TextStyle(
+                                      color: DoctorConstants.primaryTealDark,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -2514,7 +2549,7 @@ class PatientRequestsSection extends StatelessWidget {
                                   children: [
                                     Expanded(
                                       child: ElevatedButton.icon(
-                                        onPressed: () => onUpdateStatus(req.id, 'Accepted'),
+                                        onPressed: () => _showAcceptScheduleDialog(context, req),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: DoctorConstants.statusNormal,
                                           minimumSize: const Size(0, 42),
@@ -2550,7 +2585,59 @@ class PatientRequestsSection extends StatelessWidget {
                                   ],
                                 ),
                               )
-                            : const SizedBox.shrink(),
+                            : req.status == 'Accepted'
+                                ? Padding(
+                                    key: ValueKey('contact-${req.id}'),
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: ElevatedButton.icon(
+                                            onPressed: () => _launchPatientWhatsApp(
+                                              context,
+                                              req.patientPhone,
+                                              req.patientName,
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFF25D366),
+                                              foregroundColor: Colors.white,
+                                              minimumSize: const Size(0, 40),
+                                              textStyle: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            icon: const Icon(Icons.chat_rounded, size: 16),
+                                            label: const Text('WhatsApp'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => _launchPatientCall(
+                                              context,
+                                              req.patientPhone,
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: DoctorConstants.primaryTealDark,
+                                              side: const BorderSide(color: DoctorConstants.primaryTeal),
+                                              minimumSize: const Size(0, 40),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(DoctorConstants.buttonRadius),
+                                              ),
+                                              textStyle: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            icon: const Icon(Icons.call_rounded, size: 16),
+                                            label: const Text('Call'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
                       ),
                     ],
                   ),
@@ -2681,6 +2768,15 @@ class PatientRequestsSection extends StatelessWidget {
                     req.createdAt,
                   ),
                 ],
+                if (req.status == 'Accepted' && req.scheduledLabel.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _detailRow(
+                    ctx,
+                    Icons.event_available_rounded,
+                    'Scheduled Time',
+                    req.scheduledLabel,
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Text(
                   'Symptoms / Reason',
@@ -2713,7 +2809,7 @@ class PatientRequestsSection extends StatelessWidget {
                         child: ElevatedButton.icon(
                           onPressed: () {
                             Navigator.of(ctx).pop();
-                            onUpdateStatus(req.id, 'Accepted');
+                            _showAcceptScheduleDialog(context, req);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: DoctorConstants.statusNormal,
@@ -2741,6 +2837,43 @@ class PatientRequestsSection extends StatelessWidget {
                       ),
                     ],
                   )
+                else if (req.status == 'Accepted')
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _launchPatientWhatsApp(
+                            context,
+                            req.patientPhone,
+                            req.patientName,
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF25D366),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 44),
+                          ),
+                          icon: const Icon(Icons.chat_rounded, size: 18),
+                          label: const Text('WhatsApp'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _launchPatientCall(
+                            context,
+                            req.patientPhone,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: DoctorConstants.primaryTealDark,
+                            side: const BorderSide(color: DoctorConstants.primaryTeal),
+                            minimumSize: const Size(0, 44),
+                          ),
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                          label: const Text('Call'),
+                        ),
+                      ),
+                    ],
+                  )
                 else
                   SizedBox(
                     width: double.infinity,
@@ -2753,6 +2886,147 @@ class PatientRequestsSection extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _showAcceptScheduleDialog(
+    BuildContext context,
+    PatientRequestItem req,
+  ) async {
+    final now = DateTime.now();
+    DateTime selectedDate = DateTime(now.year, now.month, now.day);
+    TimeOfDay startTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 5)));
+    TimeOfDay endTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 35)));
+
+    String fmtTime(TimeOfDay t) {
+      final dt = DateTime(2000, 1, 1, t.hour, t.minute);
+      return DateFormat('hh:mm a').format(dt);
+    }
+
+    String to24h(TimeOfDay t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+    int toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final isInvalidRange = toMinutes(endTime) <= toMinutes(startTime);
+          return AlertDialog(
+            title: const Text('Schedule & Accept Patient'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Set consultation date & time for ${req.patientName}. During this time, your profile will be hidden from other customers.',
+                  style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(height: 1.4),
+                ),
+                const SizedBox(height: 14),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today_rounded, color: DoctorConstants.primaryTeal),
+                  title: const Text('Schedule Date', style: TextStyle(fontSize: 12.5)),
+                  subtitle: Text(
+                    DateFormat('dd MMM yyyy').format(selectedDate),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  trailing: const Text('Change', style: TextStyle(color: DoctorConstants.primaryTeal)),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: dialogCtx,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(now.year, now.month, now.day),
+                      lastDate: now.add(const Duration(days: 90)),
+                    );
+                    if (picked != null) {
+                      setDialogState(() => selectedDate = picked);
+                    }
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.access_time_rounded, color: DoctorConstants.primaryTeal),
+                  title: const Text('Start Time', style: TextStyle(fontSize: 12.5)),
+                  subtitle: Text(
+                    fmtTime(startTime),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  trailing: const Text('Change', style: TextStyle(color: DoctorConstants.primaryTeal)),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: dialogCtx,
+                      initialTime: startTime,
+                    );
+                    if (picked != null) {
+                      setDialogState(() {
+                        startTime = picked;
+                        if (toMinutes(endTime) <= toMinutes(startTime)) {
+                          final endMins = (toMinutes(startTime) + 30).clamp(0, 23 * 60 + 59);
+                          endTime = TimeOfDay(hour: endMins ~/ 60, minute: endMins % 60);
+                        }
+                      });
+                    }
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.timelapse_rounded, color: DoctorConstants.primaryTeal),
+                  title: const Text('End Time', style: TextStyle(fontSize: 12.5)),
+                  subtitle: Text(
+                    fmtTime(endTime),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  trailing: const Text('Change', style: TextStyle(color: DoctorConstants.primaryTeal)),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: dialogCtx,
+                      initialTime: endTime,
+                    );
+                    if (picked != null) {
+                      setDialogState(() => endTime = picked);
+                    }
+                  },
+                ),
+                if (isInvalidRange)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'End time must be after start time.',
+                      style: TextStyle(color: DoctorConstants.statusDanger, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton.icon(
+                onPressed: isInvalidRange
+                    ? null
+                    : () {
+                        Navigator.of(dialogCtx).pop();
+                        onUpdateStatus(
+                          req.id,
+                          'Accepted',
+                          scheduledDate: DateFormat('yyyy-MM-dd').format(selectedDate),
+                          scheduledStartTime: to24h(startTime),
+                          scheduledEndTime: to24h(endTime),
+                        );
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: DoctorConstants.statusNormal,
+                ),
+                icon: const Icon(Icons.check_rounded, size: 17),
+                label: const Text('Confirm & Accept'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -3013,6 +3287,48 @@ class _AppointmentsSectionState extends State<AppointmentsSection> {
                                   height: 1.35,
                                 ),
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () => _launchPatientWhatsApp(
+                                  context,
+                                  apt.patientPhone,
+                                  apt.patientName,
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF25D366),
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(0, 38),
+                                  textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                ),
+                                icon: const Icon(Icons.chat_rounded, size: 15),
+                                label: const Text('WhatsApp'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _launchPatientCall(
+                                  context,
+                                  apt.patientPhone,
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: DoctorConstants.primaryTealDark,
+                                  side: const BorderSide(color: DoctorConstants.primaryTeal),
+                                  minimumSize: const Size(0, 38),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(DoctorConstants.buttonRadius),
+                                  ),
+                                  textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                ),
+                                icon: const Icon(Icons.call_rounded, size: 15),
+                                label: const Text('Call'),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -3661,6 +3977,59 @@ class _SettingsSectionState extends State<SettingsSection> {
           ),
         ),
       ),
+    );
+  }
+}
+
+String _normalizeIndiaPhone(String rawPhone) {
+  final digits = rawPhone.replaceAll(RegExp(r'[^\d]'), '');
+  if (digits.length == 10) {
+    return '91$digits';
+  }
+  if (digits.length == 11 && digits.startsWith('0')) {
+    return '91${digits.substring(1)}';
+  }
+  return digits;
+}
+
+Future<void> _launchPatientCall(BuildContext context, String rawPhone) async {
+  final digits = rawPhone.replaceAll(RegExp(r'[^\d+]'), '');
+  if (digits.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Patient phone number is not available.')),
+    );
+    return;
+  }
+  final uri = Uri(scheme: 'tel', path: digits);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri);
+  } else if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Patient phone: $digits')),
+    );
+  }
+}
+
+Future<void> _launchPatientWhatsApp(
+  BuildContext context,
+  String rawPhone,
+  String patientName,
+) async {
+  final waPhone = _normalizeIndiaPhone(rawPhone);
+  if (waPhone.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Patient phone number is not available for WhatsApp.')),
+    );
+    return;
+  }
+  final text = Uri.encodeComponent(
+    'Hello $patientName, your DiaCare consultation has been accepted.',
+  );
+  final uri = Uri.parse('https://wa.me/$waPhone?text=$text');
+  final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!launched && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open WhatsApp on this device.')),
     );
   }
 }

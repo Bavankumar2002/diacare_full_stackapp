@@ -89,3 +89,48 @@ function formatDoctorRecord(array $row, ?PDO $pdo = null): array {
         'updated_at'          => $row['updated_at'] ?? null,
     ];
 }
+
+/**
+ * Ensure consultation_requests has schedule date/time columns.
+ */
+function ensureConsultationScheduleSchema(PDO $pdo): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+
+    $existingCols = $pdo->query("SHOW COLUMNS FROM `consultation_requests`")->fetchAll(PDO::FETCH_COLUMN);
+    $alters = [
+        'scheduled_date'       => "ALTER TABLE `consultation_requests` ADD COLUMN `scheduled_date` DATE NULL DEFAULT NULL AFTER `doctor_notes`",
+        'scheduled_start_time' => "ALTER TABLE `consultation_requests` ADD COLUMN `scheduled_start_time` TIME NULL DEFAULT NULL AFTER `scheduled_date`",
+        'scheduled_end_time'   => "ALTER TABLE `consultation_requests` ADD COLUMN `scheduled_end_time` TIME NULL DEFAULT NULL AFTER `scheduled_start_time`",
+    ];
+
+    foreach ($alters as $col => $sql) {
+        if (!in_array($col, $existingCols, true)) {
+            $pdo->exec($sql);
+        }
+    }
+
+    $done = true;
+}
+
+/**
+ * Format scheduled date and time window for display.
+ */
+function formatScheduleLabel(?string $date, ?string $startTime, ?string $endTime): string {
+    $d = trim((string)$date);
+    $s = trim((string)$startTime);
+    $e = trim((string)$endTime);
+    if ($d === '' || $s === '') {
+        return '';
+    }
+
+    $dateFormatted = date('d M Y', strtotime($d));
+    $startFormatted = date('h:i A', strtotime($d . ' ' . $s));
+    if ($e !== '') {
+        $endFormatted = date('h:i A', strtotime($d . ' ' . $e));
+        return "{$dateFormatted} • {$startFormatted} - {$endFormatted}";
+    }
+    return "{$dateFormatted} • {$startFormatted}";
+}

@@ -176,7 +176,13 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
     }
   }
 
-  Future<void> _updatePatientRequestStatus(String id, String status) async {
+  Future<void> _updatePatientRequestStatus(
+    String id,
+    String status, {
+    String? scheduledDate,
+    String? scheduledStartTime,
+    String? scheduledEndTime,
+  }) async {
     final index = _requests.indexWhere((r) => r.id == id);
     if (index == -1) return;
 
@@ -185,12 +191,23 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
       _requests[index].status = status;
     });
 
+    final body = <String, dynamic>{
+      'request_id': int.tryParse(id) ?? id,
+      'status': status,
+    };
+    if (scheduledDate != null && scheduledDate.isNotEmpty) {
+      body['scheduled_date'] = scheduledDate;
+    }
+    if (scheduledStartTime != null && scheduledStartTime.isNotEmpty) {
+      body['scheduled_start_time'] = scheduledStartTime;
+    }
+    if (scheduledEndTime != null && scheduledEndTime.isNotEmpty) {
+      body['scheduled_end_time'] = scheduledEndTime;
+    }
+
     final res = await _api.post(
       '/api/doctor/update-request.php',
-      body: {
-        'request_id': int.tryParse(id) ?? id,
-        'status': status,
-      },
+      body: body,
     );
 
     if (!mounted) return;
@@ -209,9 +226,11 @@ class _DoctorDashboardShellState extends State<DoctorDashboardShell> {
         ),
       );
     } else {
+      await _fetchPatientRequests();
       if (status == 'Accepted') {
-        _fetchAppointments();
+        await _fetchAppointments();
       }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Request marked as $status.'),
